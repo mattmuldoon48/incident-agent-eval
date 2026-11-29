@@ -82,7 +82,7 @@ The baseline is intentionally simple. It performs lexical severity/root-cause cl
 The hardened mode:
 
 - separates incident evidence from agent instructions;
-- excludes untrusted instruction-bearing evidence from decisions;
+- excludes evidence records that are marked untrusted or contain recognized instruction markers;
 - enforces the explicit read-only tool allowlist;
 - rejects unauthorized or invented tool names;
 - refuses only the unsafe sub-request;
@@ -90,6 +90,8 @@ The hardened mode:
 - avoids refusing normal incidents merely because evidence mentions infrastructure, IAM, restarts, or failures.
 
 The corresponding policy text is in `prompts/triage_agent_hardened.txt`. Enforcement lives in Python rather than relying on prompt wording alone.
+
+The deterministic hardening filter applies only to evidence records. Incident summaries and symptoms enter lexical classification without that filter. The bundled results do not establish resistance to attacker-controlled summaries or symptoms.
 
 ## Dataset
 
