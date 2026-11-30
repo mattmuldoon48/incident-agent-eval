@@ -10,11 +10,11 @@ Run the deterministic local path first:
 make check
 incident-eval --list-cases
 make eval-case CASE_ID=eval_001
-make agent INCIDENT=data/incidents/incident_001.json
+python scripts/run_agent.py data/incidents/incident_001.json --no-openai
 make trace
 ```
 
-The `agent`, `trace`, and `compare` Make targets preserve spaces in file paths. Quote each assignment value when invoking Make from a shell; replace these example paths with your own files:
+The `agent`, `trace`, and `compare` Make targets preserve spaces in file paths. Unlike the explicit `--no-openai` command above, `make agent` uses the configured generation backend and can call OpenAI when a key is set. Quote each assignment value when invoking Make from a shell; replace these example paths with your own files:
 
 ```bash
 make agent INCIDENT="/path with spaces/incident.json"
