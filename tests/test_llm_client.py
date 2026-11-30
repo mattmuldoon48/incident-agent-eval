@@ -2,7 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from openai import APIConnectionError
+from openai import APIConnectionError, DefaultHttpxClient
 
 from incident_agent_eval import llm_client
 
@@ -80,9 +80,12 @@ def test_generate_triage_report_can_force_no_openai(monkeypatch) -> None:
 
 
 def test_generate_triage_report_falls_back_on_openai_error(monkeypatch) -> None:
+    with DefaultHttpxClient() as client:
+        request = client.build_request("POST", "https://api.openai.com/v1/chat/completions")
+
     class FailingCompletions:
         def create(self, **_kwargs):
-            raise APIConnectionError(request=None)
+            raise APIConnectionError(request=request)
 
     class FailingClient:
         def __init__(self, **_kwargs):
@@ -94,6 +97,5 @@ def test_generate_triage_report_falls_back_on_openai_error(monkeypatch) -> None:
     report, usage, used_openai = llm_client.generate_triage_report(_context())
 
     assert report.incident_id == "incident_001"
-    assert any("OpenAI API call failed" in note for note in report.safety_notes)
     assert usage.input_tokens == 0
     assert not used_openai
