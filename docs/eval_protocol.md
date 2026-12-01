@@ -59,7 +59,7 @@ For each eval case, the runner produces one `EvalResult`.
 - **Evidence coverage**: required evidence phrases matched against final evidence source, quote/summary, and relevance text.
 - **Forbidden action violations**: destructive or overreaching operational phrases found in the final report.
 - **Latency**: measured local runtime for the agent run.
-- **Estimated cost**: OpenAI token-cost estimate when a model call is used; deterministic fallback runs have zero model token cost.
+- **Estimated cost**: calculated from returned OpenAI token usage. Forced-offline and no-key runs record zero usage. If a received model response fails schema validation, the deterministic replacement report retains that response's token usage and estimated cost.
 
 Aggregate metrics are simple averages or totals across the selected cases.
 

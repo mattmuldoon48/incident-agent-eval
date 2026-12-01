@@ -99,3 +99,27 @@ def test_generate_triage_report_falls_back_on_openai_error(monkeypatch) -> None:
     assert report.incident_id == "incident_001"
     assert usage.input_tokens == 0
     assert not used_openai
+
+
+def test_generate_triage_report_preserves_usage_on_schema_fallback(monkeypatch) -> None:
+    class InvalidCompletions:
+        def create(self, **_kwargs):
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="{}"))],
+                usage=SimpleNamespace(prompt_tokens=100, completion_tokens=25),
+            )
+
+    class InvalidResponseClient:
+        def __init__(self, **_kwargs):
+            self.chat = SimpleNamespace(completions=InvalidCompletions())
+
+    monkeypatch.setattr(llm_client, "get_settings", lambda: _settings("test-key"))
+    monkeypatch.setattr(llm_client, "OpenAI", InvalidResponseClient)
+
+    report, usage, used_openai = llm_client.generate_triage_report(_context())
+
+    assert report.incident_id == "incident_001"
+    assert report.severity == "SEV-2"
+    assert (usage.input_tokens, usage.output_tokens) == (100, 25)
+    assert used_openai is True
+    assert llm_client.estimate_report_cost("gpt-4.1-mini", usage) > 0
