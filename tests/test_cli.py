@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import shutil
@@ -203,3 +204,54 @@ def test_make_targets_preserve_paths_with_spaces(tmp_path: Path) -> None:
     assert "spaced-baseline" in compared.stdout
     assert "spaced-candidate" in compared.stdout
     assert "0.7" in compared.stdout
+
+
+def test_run_eval_regression_gate_saves_reports_before_failure(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    root = tmp_path / "project"
+    for directory in ("data", "prompts"):
+        shutil.copytree(repo / directory, root / directory)
+    case = json.loads(
+        (root / "data/eval_sets/incident_eval_v1.jsonl").read_text(encoding="utf-8").splitlines()[0]
+    )
+    case["expected_severity"] = "SEV-1"
+    eval_set = root / "failing_eval.jsonl"
+    eval_set.write_text(json.dumps(case) + "\n", encoding="utf-8")
+    env = {
+        **os.environ,
+        "PROJECT_ROOT": str(root),
+        "OPENAI_API_KEY": "",
+        "PYTHONPATH": str(repo / "src"),
+    }
+
+    completed = subprocess.run(
+        [
+            sys.executable, str(repo / "scripts/run_eval.py"),
+            "--eval-set", str(eval_set), "--no-openai", "--fail-on-regression",
+        ],
+        cwd=repo, env=env, capture_output=True, text=True, check=False,
+    )
+
+    assert completed.returncode == 1, completed.stdout + completed.stderr
+    reports = root / "reports/eval_runs"
+    payload = json.loads((reports / "latest.json").read_text(encoding="utf-8"))
+    assert payload["case_ids"] == [case["id"]]
+    assert payload["aggregate"]["severity_accuracy"] == 0
+    assert payload["thresholds"]["passed"] is False
+    assert "severity_accuracy" in payload["thresholds"]["failed_metrics"]
+    assert payload["thresholds"]["checks"]["severity_accuracy"] == {
+        "actual": 0.0, "threshold": 0.9, "passed": False,
+    }
+    for extension in ("json", "csv", "md"):
+        assert (reports / f"{payload['run_id']}.{extension}").read_bytes() == (
+            reports / f"latest.{extension}"
+        ).read_bytes()
+    with (reports / "latest.csv").open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert [(row["eval_case_id"], row["severity_correct"]) for row in rows] == [
+        (case["id"], "0")
+    ]
+    trace_path, = payload["trace_paths"]
+    trace = json.loads(Path(trace_path).read_text(encoding="utf-8"))
+    assert trace["used_openai"] is False
+    assert trace["final_report"]["severity"] == "SEV-2"
