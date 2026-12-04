@@ -26,10 +26,18 @@ When adding synthetic scenarios, keep observability timestamps inside this fixtu
 
 Each JSONL row is validated as an `EvalCase`. Required fields are `id`, `incident_file`, `expected_severity`, `required_tools`, `expected_likely_causes`, `required_recommendations`, `required_evidence`, and `forbidden_actions`; `incident_file` points to a local incident JSON path, and `expected_severity` must be one of `SEV-1` through `SEV-4`.
 
+Use one complete JSON object per nonblank line, not a JSON array or a multiline object. Relative `incident_file` values resolve against the configured project root (the repository root by default), not the eval file's directory; absolute paths remain absolute. For example, `"incident_file":"data/incidents/incident_001.json"` still refers to the project's bundled incident when the custom eval file is stored elsewhere.
+
 Before adding a case, run validation-only mode to catch duplicate IDs, missing incident files, invalid severities, unknown tool names, and empty expected lists without generating traces or reports:
 
 ```bash
 python scripts/run_eval.py --validate-only
+```
+
+The command above validates the bundled dataset. To validate your own file, replace the example path below with its location; omitting `--eval-set` does not discover custom files:
+
+```bash
+python scripts/run_eval.py --eval-set /absolute/path/to/custom_incident_eval.jsonl --validate-only
 ```
 
 ## Run Selected Incident Cases
