@@ -71,6 +71,10 @@ For each eval case, the runner produces one `EvalResult`.
 
 Aggregate metrics are simple averages or totals across the selected cases.
 
+### Estimated-cost pricing
+
+`estimated_cost_usd` uses the static table in `src/incident_agent_eval/cost.py`, not live provider pricing. Its only entry is `gpt-4.1-mini`, at $0.40 per million input tokens and $1.60 per million output tokens. Any other `OPENAI_MODEL` value also uses those rates, although the API request and saved trace retain the configured model name. Add verified rates to that table before comparing costs for another model. Treat these values as harness estimates, not billing totals.
+
 ### Interpreting text coverage
 
 Likely-cause, recommendation, and evidence coverage measure text matches, not agreement with an expected conclusion. For each metric, the scorer joins all corresponding report entries before matching; evidence includes each entry's source, quote/summary, and relevance text.
