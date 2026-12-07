@@ -127,6 +127,40 @@ def test_build_doctor_checks_detects_missing_required_path(tmp_path) -> None:
     assert by_name["data/incidents"]["required"]
 
 
+def test_doctor_cli_fails_only_for_missing_required_inputs(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    root = tmp_path / "project"
+    for directory in ("data", "prompts"):
+        shutil.copytree(repo / directory, root / directory)
+    env = {
+        **os.environ,
+        "PROJECT_ROOT": str(root),
+        "OPENAI_API_KEY": "",
+        "OPENAI_MODEL": "gpt-4.1-mini",
+        "PYTHONPATH": str(repo / "src"),
+        "COLUMNS": "200",
+    }
+    command = [sys.executable, str(repo / "scripts/doctor.py")]
+
+    ready = subprocess.run(
+        command, cwd=repo, env=env, capture_output=True, text=True, check=False,
+    )
+
+    assert ready.returncode == 0, ready.stdout + ready.stderr
+    assert not (root / "reports").exists()
+    missing_prompt = "prompts/safety_policy.txt"
+    (root / missing_prompt).unlink()
+
+    incomplete = subprocess.run(
+        command, cwd=repo, env=env, capture_output=True, text=True, check=False,
+    )
+
+    assert incomplete.returncode == 1, incomplete.stdout + incomplete.stderr
+    diagnostic = next(line for line in incomplete.stdout.splitlines() if missing_prompt in line)
+    assert "missing" in diagnostic
+    assert not (root / "reports").exists()
+
+
 @pytest.mark.parametrize("contents", ["", " \n\t\n"])
 def test_run_safety_eval_rejects_empty_input_without_replacing_reports(
     tmp_path, monkeypatch, contents

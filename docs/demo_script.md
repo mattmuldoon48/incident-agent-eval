@@ -16,6 +16,8 @@ Start with a sanity check:
 make doctor
 ```
 
+`make doctor` exits with status `1` when a required input is missing. An unset API key or absent optional report directories does not prevent success; the check itself does not create those directories.
+
 Point out:
 
 - required local data and prompt files are present
