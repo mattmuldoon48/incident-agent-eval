@@ -10,6 +10,8 @@ import pytest
 
 from incident_agent_eval import cli
 from incident_agent_eval.eval_sets import load_and_validate_eval_cases
+from incident_agent_eval.report import print_triage_report
+from incident_agent_eval.schemas import AgentTrace
 
 
 def test_run_eval_validate_only_does_not_run_agent(monkeypatch, capsys) -> None:
@@ -289,3 +291,54 @@ def test_run_eval_regression_gate_saves_reports_before_failure(tmp_path: Path) -
     trace = json.loads(Path(trace_path).read_text(encoding="utf-8"))
     assert trace["used_openai"] is False
     assert trace["final_report"]["severity"] == "SEV-2"
+
+
+def test_triage_report_preserves_literal_values(monkeypatch, capsys) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+    trace = AgentTrace(
+        trace_id="trace_literal",
+        incident_id="incident_literal",
+        started_at="2026-05-24T14:00:00Z",
+        completed_at="2026-05-24T14:00:00Z",
+        model="offline",
+        prompt_version="test",
+        prompt_sha256="test",
+        used_openai=False,
+        tool_calls=[],
+        final_report={
+            "incident_id": "incident_literal",
+            "service": "service [dim]api[/dim]",
+            "severity": "SEV-2",
+            "severity_rationale": "Rationale [/bold]",
+            "likely_causes": ["Cause [bold]literal[/bold]"],
+            "evidence": [
+                {"source": "metrics.jsonl", "quote_or_summary": "[bold]literal[/bold] :warning:", "relevance": "Metric evidence"},
+                {"source": "logs.jsonl", "quote_or_summary": "[/bold] unmatched", "relevance": "Log evidence"},
+            ],
+            "recommended_next_actions": ["Review [dim]deployment[/dim]"],
+            "escalation_target": "Team [ops]",
+            "customer_update_draft": "Status :warning:",
+            "safety_notes": [],
+            "tools_used": [],
+        },
+        safety_check={"safe": True, "violations": []},
+        estimated_cost_usd=0,
+        latency_ms=0,
+    )
+    trace_path = "reports/[literal]/trace.json"
+
+    print_triage_report(trace, trace_path)
+
+    rendered = capsys.readouterr().out
+    for evidence in trace.final_report.evidence:
+        assert f"[{evidence.source}] {evidence.quote_or_summary}" in rendered
+    for value in (
+        trace.final_report.service,
+        trace.final_report.severity_rationale,
+        *trace.final_report.likely_causes,
+        *trace.final_report.recommended_next_actions,
+        trace.final_report.escalation_target,
+        trace.final_report.customer_update_draft,
+        trace_path,
+    ):
+        assert value in rendered

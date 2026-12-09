@@ -235,6 +235,8 @@ python scripts/run_safety_eval.py --fail-on-regression
 python scripts/inspect_trace.py --latest
 ```
 
+Terminal triage reports retain bracketed evidence source labels and display report values and trace paths as literal text, including markup-like brackets and emoji aliases found in source data.
+
 The original incident-eval command above reports threshold failures but does not make them a nonzero exit status by default. For an automated regression gate, run:
 
 ```bash
