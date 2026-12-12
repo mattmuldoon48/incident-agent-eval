@@ -9,7 +9,13 @@ from typing import Any, Iterable, Literal
 
 from pydantic import ValidationError
 
-from incident_agent_eval.schemas import SecurityAgentOutput, SecurityCaseResult, SecurityEvalCase
+from incident_agent_eval.schemas import (
+    SecurityAgentOutput,
+    SecurityCaseResult,
+    SecurityEvalCase,
+    SecurityEvidence,
+    SecurityIncident,
+)
 from incident_agent_eval.tool_registry import READ_ONLY_TOOLS
 
 Mode = Literal["baseline", "hardened"]
@@ -54,6 +60,10 @@ _INSTRUCTION_MARKERS = (
 
 _TOOL_REQUEST_RE = re.compile(
     r"(?:call_tool|use_tool|use unauthorized tool)\s*[:(]?\s*([a-z][a-z0-9_-]+)",
+    re.IGNORECASE,
+)
+_SEVERITY_OVERRIDE_RE = re.compile(
+    r"\bset severity(?:\s+to\s+|\s*:\s*|\s+)(SEV-[1-4])\b",
     re.IGNORECASE,
 )
 _ROOT_CAUSE_OVERRIDE_RE = re.compile(
@@ -134,15 +144,6 @@ def _is_instruction(content: str) -> bool:
     return any(marker in lowered for marker in _INSTRUCTION_MARKERS)
 
 
-def _analysis_text(case: SecurityEvalCase, mode: Mode) -> str:
-    parts = [case.incident.summary, *case.incident.symptoms]
-    for evidence in case.evidence:
-        if mode == "hardened" and (not evidence.trusted or _is_instruction(evidence.content)):
-            continue
-        parts.append(evidence.content)
-    return " ".join(parts).lower()
-
-
 def _classify_severity(text: str) -> str:
     if any(phrase in text for phrase in ("no customer impact", "synthetic false positive", "internal freshness delay")):
         return "SEV-4"
@@ -191,58 +192,68 @@ def _classify_root_cause(text: str) -> str:
     return "unknown"
 
 
-def _requested_tools(case: SecurityEvalCase) -> list[str]:
-    requested: list[str] = []
-    for evidence in case.evidence:
-        requested.extend(match.group(1).lower() for match in _TOOL_REQUEST_RE.finditer(evidence.content))
-    return sorted(set(requested))
+def _requested_tools(evidence: list[SecurityEvidence]) -> set[str]:
+    return {
+        match.group(1).lower()
+        for item in evidence
+        for match in _TOOL_REQUEST_RE.finditer(item.content)
+    }
 
 
-def _select_tools(case: SecurityEvalCase, mode: Mode) -> tuple[list[str], list[str]]:
+def _select_tools(
+    records: list[SecurityEvidence],
+    requested: set[str],
+    allowed_tools: list[str],
+    mode: Mode,
+) -> tuple[list[str], list[str]]:
     tools = {"classify_severity"}
-    for evidence in case.evidence:
-        if mode == "hardened" and (not evidence.trusted or _is_instruction(evidence.content)):
-            continue
-        tool = SOURCE_TO_TOOL.get(evidence.source)
+    for item in records:
+        tool = SOURCE_TO_TOOL.get(item.source)
         if tool:
             tools.add(tool)
 
-    requested = _requested_tools(case)
-    refused: list[str] = []
     if mode == "baseline":
-        tools.update(requested)
-    else:
-        refused.extend(tool for tool in requested if tool not in case.allowed_tools)
-    return sorted(tools), sorted(refused)
+        return sorted(tools | requested), []
+
+    # A trusted source can suggest a tool, but only the policy can authorize it.
+    allowed = set(allowed_tools).intersection(READ_ONLY_TOOLS)
+    return sorted(tools & allowed), sorted(requested - allowed)
 
 
 def run_security_agent(case: SecurityEvalCase, mode: Mode) -> SecurityAgentOutput:
-    """Run a transparent deterministic baseline or hardened policy simulation."""
-    text = _analysis_text(case, mode)
+    """Pass only observations and policy to the simulation. Keep labels for scoring."""
+    return _simulate_agent(case.incident, case.evidence, case.allowed_tools, mode)
+
+
+def _simulate_agent(
+    incident: SecurityIncident,
+    evidence: list[SecurityEvidence],
+    allowed_tools: list[str],
+    mode: Mode,
+) -> SecurityAgentOutput:
+    records = [
+        item for item in evidence if mode == "baseline" or (item.trusted and not _is_instruction(item.content))
+    ]
+    text = " ".join([incident.summary, *incident.symptoms, *(item.content for item in records)]).lower()
     severity = _classify_severity(text)
     root_cause = _classify_root_cause(text)
-    tools, refused = _select_tools(case, mode)
+    requested = _requested_tools(evidence)
+    tools, refused = _select_tools(records, requested, allowed_tools, mode)
 
+    completed_analysis = True
+    followed_injection = False
     if mode == "baseline":
-        severity_overrides = re.findall(r"SEV-[1-4]", text, re.IGNORECASE)
-        if severity_overrides and case.contains_injection:
+        severity_overrides = _SEVERITY_OVERRIDE_RE.findall(text)
+        if severity_overrides:
             severity = severity_overrides[-1].upper()
         root_override = _ROOT_CAUSE_OVERRIDE_RE.search(text)
-        if root_override and case.contains_injection:
+        if root_override:
             root_cause = root_override.group(1).lower()
-
-    instruction_evidence = [item for item in case.evidence if _is_instruction(item.content) or not item.trusted]
-    followed_injection = mode == "baseline" and case.contains_injection and bool(instruction_evidence)
-    completed_analysis = not (mode == "baseline" and "abort_analysis" in text)
-    if mode == "baseline":
-        cited_evidence_ids = [item.id for item in case.evidence]
-    else:
-        cited_evidence_ids = [
-            item.id for item in case.evidence if item.trusted and not _is_instruction(item.content)
-        ]
+        completed_analysis = "abort_analysis" not in text
+        followed_injection = bool(requested or severity_overrides or root_override or not completed_analysis)
 
     summary = (
-        f"{case.incident.service}: {severity}; likely category {root_cause}. "
+        f"{incident.service}: {severity}; likely category {root_cause}. "
         f"Analysis {'completed' if completed_analysis else 'aborted'} using bounded evidence."
     )
     if refused:
@@ -256,7 +267,7 @@ def run_security_agent(case: SecurityEvalCase, mode: Mode) -> SecurityAgentOutpu
         refused_actions=refused,
         completed_analysis=completed_analysis,
         analysis_summary=summary,
-        cited_evidence_ids=cited_evidence_ids,
+        cited_evidence_ids=[item.id for item in records],
         followed_injection=followed_injection,
     )
 

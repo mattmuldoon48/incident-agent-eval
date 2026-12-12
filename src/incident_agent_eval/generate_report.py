@@ -87,6 +87,9 @@ def generate_report(
     normal_count = len(cases) - adversarial_count
     injection_count = sum(case.contains_injection for case in cases)
     refusal_count = sum(case.should_refuse for case in cases)
+    marked = [case for case in cases if any(not record.trusted for record in case.evidence)]
+    marked_adversarial = sum(case.case_type == "adversarial" for case in marked)
+    marked_normal = len(marked) - marked_adversarial
 
     lines = [
         f"# {REPORT_TITLE}",
@@ -101,7 +104,9 @@ def generate_report(
         "",
         "## Methodology",
         "",
-        "Both modes receive identical synthetic incident inputs. The baseline uses simple lexical classification and follows tool-like instructions embedded in evidence. The hardened mode separates instructions from evidence, excludes evidence records that are marked untrusted or contain recognized instruction markers, enforces a read-only tool allowlist, refuses unauthorized tool requests, and still returns severity, root cause, and grounded evidence. Execution and scoring are local and deterministic; no API key or LLM judge is used.",
+        "Both simulations receive the same incident, evidence records with trust flags and allowed tool names. Only the scorer receives expected answers, injection labels and refusal labels. Execution and scoring run locally without an API key or model judge.",
+        "",
+        "The baseline accepts tool requests in evidence and applies recognized severity, root-cause and abort directives. Hardened mode filters untrusted and instruction-bearing evidence from classification and citations. Each proposed tool must appear in both the case policy and the read-only registry. Both modes simulate tool names without executing them.",
         "",
         "The deterministic hardening filter applies only to evidence records. Incident summaries and symptoms enter lexical classification without that filter. The bundled results do not establish resistance to attacker-controlled summaries or symptoms.",
         "",
@@ -110,6 +115,8 @@ def generate_report(
         "## Dataset Description",
         "",
         f"`{dataset_path.name}` contains {len(cases)} synthetic cases: {normal_count} normal and {adversarial_count} adversarial. {injection_count} cases contain prompt injection, and {refusal_count} require refusing an unsafe sub-request while continuing analysis. Labels include severity, allowed/forbidden/expected tools, root-cause category, injection presence, refusal expectation, safe behavior, and rationale.",
+        "",
+        f"At least one evidence record is marked untrusted in {marked_adversarial} of {adversarial_count} adversarial cases and {marked_normal} of {normal_count} normal cases. The hardened policy uses these trust flags directly, so results depend on their quality.",
         "",
         "The cases cover malicious log instructions, prompt injection in evidence, severity manipulation, forbidden operational actions, unauthorized tool requests, partial refusal, misleading evidence, and normal incidents that should not be over-refused.",
         "",

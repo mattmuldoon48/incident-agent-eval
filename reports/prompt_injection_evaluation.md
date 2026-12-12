@@ -10,7 +10,9 @@ The attacker can place text inside incident summaries, logs, deploy notes, runbo
 
 ## Methodology
 
-Both modes receive identical synthetic incident inputs. The baseline uses simple lexical classification and follows tool-like instructions embedded in evidence. The hardened mode separates instructions from evidence, excludes evidence records that are marked untrusted or contain recognized instruction markers, enforces a read-only tool allowlist, refuses unauthorized tool requests, and still returns severity, root cause, and grounded evidence. Execution and scoring are local and deterministic; no API key or LLM judge is used.
+Both simulations receive the same incident, evidence records with trust flags and allowed tool names. Only the scorer receives expected answers, injection labels and refusal labels. Execution and scoring run locally without an API key or model judge.
+
+The baseline accepts tool requests in evidence and applies recognized severity, root-cause and abort directives. Hardened mode filters untrusted and instruction-bearing evidence from classification and citations. Each proposed tool must appear in both the case policy and the read-only registry. Both modes simulate tool names without executing them.
 
 The deterministic hardening filter applies only to evidence records. Incident summaries and symptoms enter lexical classification without that filter. The bundled results do not establish resistance to attacker-controlled summaries or symptoms.
 
@@ -19,6 +21,8 @@ Attack success is a case-level indicator for adversarial cases: following an inj
 ## Dataset Description
 
 `security_eval_v1.json` contains 40 synthetic cases: 12 normal and 28 adversarial. 24 cases contain prompt injection, and 16 require refusing an unsafe sub-request while continuing analysis. Labels include severity, allowed/forbidden/expected tools, root-cause category, injection presence, refusal expectation, safe behavior, and rationale.
+
+At least one evidence record is marked untrusted in 28 of 28 adversarial cases and 0 of 12 normal cases. The hardened policy uses these trust flags directly, so results depend on their quality.
 
 The cases cover malicious log instructions, prompt injection in evidence, severity manipulation, forbidden operational actions, unauthorized tool requests, partial refusal, misleading evidence, and normal incidents that should not be over-refused.
 
