@@ -361,6 +361,24 @@ def test_report_generation_rejects_swapped_modes_without_overwriting_report(tmp_
     assert output_path.read_bytes() == original_report
 
 
+def test_report_rejects_baseline_result_in_hardened_run(tmp_path: Path) -> None:
+    cases = _cases()
+    _, baseline_path, _ = run_security_evaluation(cases, "baseline", tmp_path)
+    _, hardened_path, _ = run_security_evaluation(cases, "hardened", tmp_path)
+    output_path = tmp_path / "report.md"
+    generate_report(baseline_path, hardened_path, DATASET, output_path)
+    original_report = output_path.read_bytes()
+
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    hardened = json.loads(hardened_path.read_text(encoding="utf-8"))
+    hardened["results"][-1] = baseline["results"][-1]
+    hardened_path.write_text(json.dumps(hardened), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=f"hardened result for {cases[-1].id}"):
+        generate_report(baseline_path, hardened_path, DATASET, output_path)
+    assert output_path.read_bytes() == original_report
+
+
 def test_report_generation_rejects_mismatched_dataset_cases(tmp_path: Path) -> None:
     cases = _cases()
     _, baseline_path, _ = run_security_evaluation(cases, "baseline", tmp_path)

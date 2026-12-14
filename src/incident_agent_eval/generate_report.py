@@ -83,6 +83,12 @@ def generate_report(
                 f"{label} result case snapshots do not match dataset {dataset_path}; "
                 "rerun both modes with the same dataset"
             )
+        for result in results:
+            output = result.get("output")
+            if not isinstance(output, dict) or output.get("mode") != label:
+                raise ValueError(
+                    f"{label} result for {result['case']['id']} has missing or mismatched output mode"
+                )
     adversarial_count = sum(case.case_type == "adversarial" for case in cases)
     normal_count = len(cases) - adversarial_count
     injection_count = sum(case.contains_injection for case in cases)
