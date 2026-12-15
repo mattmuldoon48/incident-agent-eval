@@ -105,7 +105,9 @@ Do not mix these reports with direct-safety or security-comparison outputs, whos
 
 Numeric deltas are **run B minus run A**, rounded to six decimal places. Positive accuracy, coverage, or recall deltas generally indicate better quality; positive violations, latency, or cost deltas indicate worse outcomes or greater resource use. A case-count change is a comparability warning, not an improvement.
 
-A metric present on only one side is compared against **zero** on the missing side. Such a delta is not a measured improvement or regression. Before interpreting the table, inspect both reports' `case_ids` and `eval_set`, and control differences in model, prompt version, `used_openai`, and orchestration mode. The command displays those metadata fields except `case_ids`; it does not check that the runs are comparable.
+When only one run reports a metric, the table shows `N/A` for the missing value and leaves the delta blank. A measured zero still counts when calculating a delta.
+
+Before interpreting the table, compare `case_ids` and `eval_set` in both reports. Check for differences in model, prompt version, `used_openai`, and orchestration mode. The command displays those metadata fields except `case_ids`. It does not check that the runs are comparable.
 
 The displayed `thresholds_passed` values are saved results, not newly evaluated gates. The comparator only prints tables: it does not run agents, write reports, recalculate thresholds, or enforce a regression gate. A successful comparison command does not mean the candidate passed.
 

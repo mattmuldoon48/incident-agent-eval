@@ -497,8 +497,8 @@ def build_aggregate_table(left: dict[str, Any], right: dict[str, Any]) -> Table:
     table.add_column("run_b")
     table.add_column("delta")
     for metric in sorted(set(left_aggregate) | set(right_aggregate)):
-        a = left_aggregate.get(metric, 0)
-        b = right_aggregate.get(metric, 0)
+        a = left_aggregate.get(metric, "N/A")
+        b = right_aggregate.get(metric, "N/A")
         table.add_row(metric, str(a), str(b), format_delta(a, b))
     return table
 

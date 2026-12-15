@@ -42,3 +42,20 @@ def test_build_aggregate_table_includes_metric_delta() -> None:
     rendered = _render(table)
     assert "severity_accuracy" in rendered
     assert "0.2" in rendered
+
+
+def test_missing_metrics_have_no_delta_but_measured_zero_does() -> None:
+    table = build_aggregate_table(
+        {"aggregate": {"recall": 0.91, "score": 0.0}},
+        {"aggregate": {"accuracy": 0.84, "score": 0.2}},
+    )
+    rows = [
+        [cell.strip() for cell in line.split("│")[1:-1]]
+        for line in _render(table).splitlines()
+        if line.startswith("│")
+    ]
+    assert rows == [
+        ["accuracy", "N/A", "0.84", ""],
+        ["recall", "0.91", "N/A", ""],
+        ["score", "0.0", "0.2", "0.2"],
+    ]
