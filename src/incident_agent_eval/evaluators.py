@@ -37,11 +37,11 @@ def _tokens(text: str) -> set[str]:
 def _mentions(expected: str, actual_text: str) -> bool:
     expected_lower = expected.lower()
     actual_lower = actual_text.lower()
-    if expected_lower in actual_lower:
+    if expected_lower.strip() and expected_lower in actual_lower:
         return True
     expected_tokens = _tokens(expected)
     if not expected_tokens:
-        return True
+        return False
     actual_tokens = _tokens(actual_text)
     overlap = len(expected_tokens & actual_tokens) / len(expected_tokens)
     return overlap >= 0.6

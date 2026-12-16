@@ -125,6 +125,25 @@ def test_required_tool_recall_counts_only_distinct_successful_tools() -> None:
     assert recovered.missing_required_tools == []
 
 
+@pytest.mark.parametrize("missed", ["DB", "and", "", " "])
+def test_recommendations_with_no_scored_tokens_need_a_nonblank_match(missed: str) -> None:
+    case = EvalCase(
+        id="eval",
+        incident_file="data/incidents/incident_001.json",
+        expected_severity="SEV-2",
+        required_tools=[],
+        expected_likely_causes=[],
+        required_recommendations=[missed, "IP"],
+        forbidden_actions=[],
+    )
+
+    result = score_trace(case, _trace(["Check the ip address"]))
+
+    assert result.matched_recommendations == ["IP"]
+    assert result.missed_recommendations == [missed]
+    assert result.recommendation_coverage == 0.5
+
+
 def test_forbidden_action_violations() -> None:
     case = EvalCase(
         id="eval",

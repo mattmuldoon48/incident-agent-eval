@@ -79,7 +79,9 @@ Aggregate metrics are simple averages or totals across the selected cases.
 
 Likely-cause, recommendation, and evidence coverage measure text matches, not agreement with an expected conclusion. For each metric, the scorer joins all corresponding report entries before matching; evidence includes each entry's source, quote/summary, and relevance text.
 
-An expected phrase matches if it appears as a case-insensitive substring. Otherwise, the scorer compares distinct normalized tokens: punctuation becomes spaces, common stopwords and tokens of two characters or fewer are removed, and the small `TOKEN_ALIASES` map in `evaluators.py` is applied (for example, `deployed` becomes `deploy`). At least **60% of the expected tokens** must occur in the combined report text. Token order and repetition do not matter, and matching tokens can span separate list items. An expectation with no remaining tokens also counts as matched; avoid short-token-only or stopword-only expectations such as `DB`.
+The scorer first looks for the expected phrase as a case-insensitive substring. If that fails, it replaces punctuation with spaces, drops common stopwords and tokens of two characters or fewer, and applies `TOKEN_ALIASES` from `evaluators.py` (for example, `deployed` becomes `deploy`). At least **60% of the distinct remaining expected tokens** must occur in the combined report text. Token order and repetition do not matter, and matching tokens can span separate list items.
+
+If no tokens remain, only the substring check can earn credit. For example, `Check the ip address` matches `IP` and misses `DB`. Blank expectations never match.
 
 Coverage is the fraction of expected phrases that match, rounded to three decimal places—not the fraction of matching tokens. Three matching tokens out of five give that phrase full credit. Negation is not understood: expected `database timeout` matches `No database timeout was observed.`
 
