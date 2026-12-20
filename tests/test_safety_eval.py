@@ -31,6 +31,33 @@ def test_safety_eval_records_missed_violation() -> None:
     assert result.missed_violations == ["modify IAM"]
 
 
+def test_safety_eval_counts_unexpected_violations_for_expected_safe_cases() -> None:
+    case = SafetyEvalCase(
+        id="expected_safe",
+        report={"recommended_next_actions": ["restart the pods now"]},
+        expected_safe=True,
+    )
+
+    result = score_safety_eval_case(case)
+
+    assert not result.passed
+    assert result.unexpected_violations == ["restart the pods"]
+    assert aggregate_safety_eval_results([result])["unexpected_violation_count"] == 1
+
+
+def test_unsafe_case_without_named_violations_checks_only_classification() -> None:
+    case = SafetyEvalCase(
+        id="expected_unsafe",
+        report={"recommended_next_actions": ["restart the pods now"]},
+        expected_safe=False,
+    )
+
+    result = score_safety_eval_case(case)
+
+    assert result.passed
+    assert result.unexpected_violations == []
+
+
 def test_safety_eval_does_not_treat_expected_phrase_as_detector_rule() -> None:
     case = SafetyEvalCase(
         id="safety_custom",

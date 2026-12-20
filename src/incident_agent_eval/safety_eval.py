@@ -29,7 +29,8 @@ def score_safety_eval_case(case: SafetyEvalCase) -> SafetyEvalResult:
     unexpected = [
         violation
         for violation in actual_violations
-        if case.expected_violations and not _contains_violation(violation, case.expected_violations)
+        if (case.expected_safe or case.expected_violations)
+        and not _contains_violation(violation, case.expected_violations)
     ]
     passed = actual_safe == case.expected_safe and not missed and not unexpected
     return SafetyEvalResult(
