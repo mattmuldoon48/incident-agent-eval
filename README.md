@@ -262,7 +262,9 @@ python scripts/run_eval.py --no-openai --fail-on-regression
 
 With `--fail-on-regression`, missed thresholds exit with status `1` **after** the reports are saved. Inspect `thresholds.failed_metrics` and `thresholds.checks` in `reports/eval_runs/latest.json` for the failed metrics and their actual values and limits. See [Thresholds](docs/eval_protocol.md#thresholds). This flag belongs to the original incident evaluator, not the security-comparison command `python -m incident_agent_eval.run_eval`.
 
-`inspect_trace.py` reads traces from the original incident-triage harness, not security-comparison or direct safety-eval result JSON. `--latest` selects the most recently modified JSON file in `reports/traces/`; it is not scoped to an incident or evaluation run. Neither security comparisons nor direct safety evals create these traces, so run the original agent or incident eval first if none exist.
+`inspect_trace.py` reads traces created by the original incident-triage agent or incident eval. Pass either a trace path or `--latest`. Supplying both or neither exits with status `2` before the inspector reads a file.
+
+`--latest` selects the most recently modified JSON file in `reports/traces/` across all incidents and runs. Security comparisons and direct safety evals do not create these traces.
 
 To inspect a particular run, pass the exact path printed by `run_agent.py` in its `Trace saved to ...` message:
 

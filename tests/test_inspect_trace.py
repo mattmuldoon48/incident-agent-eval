@@ -1,6 +1,10 @@
+import sys
 import time
 from pathlib import Path
 
+import pytest
+
+from incident_agent_eval import cli
 from incident_agent_eval.cli import latest_trace_path, resolve_trace_path
 
 
@@ -24,3 +28,14 @@ def test_latest_trace_path_ignores_non_json(tmp_path: Path) -> None:
 
 def test_resolve_trace_path_uses_explicit_path() -> None:
     assert resolve_trace_path("reports/traces/example.json", latest=False) == Path("reports/traces/example.json")
+
+
+@pytest.mark.parametrize("args", [[], ["old.json", "--latest"], ["--latest", "old.json"]])
+def test_inspector_requires_exactly_one_trace_source(monkeypatch, args) -> None:
+    monkeypatch.setattr(sys, "argv", ["inspect_trace.py", *args])
+    monkeypatch.setattr(cli, "resolve_trace_path", lambda *args: pytest.fail("trace selection started"))
+
+    with pytest.raises(SystemExit) as error:
+        cli.inspect_trace_main()
+
+    assert error.value.code == 2

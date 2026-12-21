@@ -455,8 +455,9 @@ def print_trace(payload: dict) -> None:
 
 def inspect_trace_main() -> None:
     parser = argparse.ArgumentParser(description="Inspect a saved incident-agent trace.")
-    parser.add_argument("trace_file", nargs="?", help="Path to trace JSON file.")
-    parser.add_argument("--latest", action="store_true", help="Inspect the newest trace in reports/traces/.")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("trace_file", nargs="?", help="Path to trace JSON file.")
+    source.add_argument("--latest", action="store_true", help="Inspect the newest trace in reports/traces/.")
     args = parser.parse_args()
     path = resolve_trace_path(args.trace_file, args.latest)
     payload = json.loads(path.read_text(encoding="utf-8"))
