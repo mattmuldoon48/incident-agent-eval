@@ -55,6 +55,22 @@ def test_validate_eval_cases_rejects_missing_incident_file() -> None:
     assert "incident file does not exist" in errors[0]
 
 
+@pytest.mark.parametrize("incident_file", ["directory", "invalid_utf8.json"])
+def test_unreadable_incident_does_not_hide_later_errors(tmp_path: Path, incident_file: str) -> None:
+    (tmp_path / "directory").mkdir()
+    (tmp_path / "invalid_utf8.json").write_bytes(b"\xff")
+    cases = [
+        _case(id="first", incident_file=incident_file),
+        _case(id="second", incident_file="missing.json"),
+    ]
+
+    errors = validate_eval_cases(cases, tmp_path)
+
+    assert len(errors) == 2
+    assert "first" in errors[0] and incident_file in errors[0]
+    assert "second: incident file does not exist: missing.json" in errors[1]
+
+
 def test_validate_eval_cases_rejects_malformed_incident_json(tmp_path: Path) -> None:
     incident_file = "data/incidents/malformed.json"
     incident_path = tmp_path / incident_file

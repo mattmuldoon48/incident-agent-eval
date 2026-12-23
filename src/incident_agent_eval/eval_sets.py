@@ -30,15 +30,17 @@ def validate_eval_cases(cases: list[EvalCase], project_root: Path) -> list[str]:
         seen_ids.add(case.id)
 
         incident_path = project_root / case.incident_file
-        if not incident_path.exists():
-            errors.append(f"{case.id}: incident file does not exist: {case.incident_file}")
-        else:
-            try:
+        try:
+            if not incident_path.exists():
+                errors.append(f"{case.id}: incident file does not exist: {case.incident_file}")
+            elif not incident_path.is_file():
+                errors.append(f"{case.id}: incident path is not a file: {case.incident_file}")
+            else:
                 IncidentInput.model_validate_json(incident_path.read_text(encoding="utf-8"))
-            except ValidationError as error:
-                errors.append(
-                    f"{case.id}: invalid incident file {case.incident_file}: {error}"
-                )
+        except (OSError, UnicodeDecodeError) as error:
+            errors.append(f"{case.id}: cannot read incident file {case.incident_file}: {error}")
+        except ValidationError as error:
+            errors.append(f"{case.id}: invalid incident file {case.incident_file}: {error}")
 
         if case.expected_severity not in VALID_SEVERITIES:
             errors.append(f"{case.id}: invalid expected severity: {case.expected_severity}")
