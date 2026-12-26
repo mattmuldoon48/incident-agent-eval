@@ -35,6 +35,37 @@ def test_urgent_severity_signals_override_benign_error_qualifiers(
     assert tools.classify_severity(context)["severity"] == expected_severity
 
 
+@pytest.mark.parametrize(
+    ("summary", "log", "expected_severity"),
+    [
+        ("No global outage. Database latency.", "", "SEV-3"),
+        ("No global outage", "CrashLoopBackOff", "SEV-2"),
+        ("No customer-facing outage", "No global outage", "SEV-4"),
+        ("No global or customer-facing outage. Slow query.", "", "SEV-3"),
+        ("No customer-facing outage or global outage", "", "SEV-4"),
+        ("No global outage, but customer-facing outage confirmed", "", "SEV-1"),
+        ("No customer-facing outage earlier", "Customer-facing outage confirmed", "SEV-1"),
+        ("Customer-facing outage confirmed", "No customer-facing outage in staging", "SEV-1"),
+        ("No global outage earlier. Global outage confirmed.", "", "SEV-1"),
+        ("Slow query without a global outage", "", "SEV-3"),
+        ("Not a customer-facing outage", "Database latency", "SEV-3"),
+    ],
+)
+def test_severity_checks_each_outage_mention(summary: str, log: str, expected_severity: str) -> None:
+    context = {"summary": summary, "logs": [{"message": log}] if log else []}
+
+    assert tools.classify_severity(context)["severity"] == expected_severity
+
+
+def test_negation_does_not_cross_incident_fields() -> None:
+    context = {"summary": "Service recovered? No", "symptoms": ["Global outage"]}
+
+    result = tools.classify_severity(context)
+
+    assert result["severity"] == "SEV-1"
+    assert "Global outage" in result["explanation"]
+
+
 def test_no_mutating_tools_exist_in_registry() -> None:
     assert_read_only_registry()
     for tool_name in READ_ONLY_TOOLS:

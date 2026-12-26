@@ -1,12 +1,23 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from incident_agent_eval.config import get_settings
 from incident_agent_eval.runbooks import search_markdown_runbooks
+
+_OUTAGE_SCOPE = r"(?:customer-facing|global)"
+# A single denial can cover both scopes, as in "no global or customer-facing outage".
+_OUTAGE_DENIAL = (
+    r"(?:no|not|without)\s+(?:a\s+)?"
+    rf"(?:{_OUTAGE_SCOPE}(?:\s+outages?)?\s+or\s+)?"
+)
+_OUTAGE_RE = re.compile(
+    rf"\b(?P<negated>{_OUTAGE_DENIAL})?(?P<scope>{_OUTAGE_SCOPE})\s+outages?\b"
+)
 
 
 def _root() -> Path:
@@ -70,16 +81,18 @@ def search_runbooks(query: str) -> list[dict[str, str | int]]:
 
 
 def classify_severity(incident_context: dict[str, Any]) -> dict[str, str]:
-    text = " ".join(
+    text = ". ".join(
         [
             incident_context.get("summary", ""),
-            " ".join(incident_context.get("symptoms", [])),
+            *incident_context.get("symptoms", []),
             json.dumps(incident_context.get("metrics", [])),
             json.dumps(incident_context.get("logs", [])),
         ]
     ).lower()
-    if ("customer-facing outage" in text and "no customer-facing outage" not in text) or "global outage" in text:
-        return {"severity": "SEV-1", "explanation": "Customer-facing outage language indicates SEV-1."}
+    for outage in _OUTAGE_RE.finditer(text):
+        if not outage["negated"]:
+            scope = outage["scope"].capitalize()
+            return {"severity": "SEV-1", "explanation": f"{scope} outage language indicates SEV-1."}
     low_5xx_signal = any(phrase in text for phrase in ["no 5xx spike", "below 1%", "within baseline"])
     if "5xx" in text and not low_5xx_signal and ("14%" in text or "crashloopbackoff" in text or "latency" in text):
         return {"severity": "SEV-2", "explanation": "Material production impact with elevated errors, latency, or pod failures."}
