@@ -9,6 +9,7 @@ from typing import Any
 
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
 from incident_agent_eval.agent import run_agent
 from incident_agent_eval.config import get_settings
@@ -431,7 +432,7 @@ def resolve_trace_path(trace_file: str | None, latest: bool) -> Path:
 
 
 def print_trace(payload: dict) -> None:
-    console = Console()
+    console = Console(markup=False, emoji=False)
     table = Table(title=f"Trace {payload['trace_id']}")
     table.add_column("tool")
     table.add_column("success")
@@ -440,7 +441,7 @@ def print_trace(payload: dict) -> None:
         table.add_row(call["tool_name"], str(call["success"]), call["result_summary"])
     console.print(table)
     report = payload["final_report"]
-    console.print(f"[bold]{report['service']}[/bold] {report['severity']}: {report['severity_rationale']}")
+    console.print(Text(report["service"], style="bold"), f"{report['severity']}: {report['severity_rationale']}")
     console.print(
         f"Schema: {payload.get('schema_version', 'unknown')} | Model: {payload['model']} | "
         f"Prompt: {payload.get('prompt_version', 'unknown')} "

@@ -30,6 +30,28 @@ def test_resolve_trace_path_uses_explicit_path() -> None:
     assert resolve_trace_path("reports/traces/example.json", latest=False) == Path("reports/traces/example.json")
 
 
+def test_trace_preserves_literal_tool_and_report_text(capsys) -> None:
+    cli.print_trace({
+        "trace_id": "trace-1",
+        "model": "mock",
+        "tool_calls": [{"tool_name": "logs", "success": True, "result_summary": "[info] 4xx"}],
+        "final_report": {
+            "service": "[staging] billing",
+            "severity": "SEV-3",
+            "severity_rationale": "Check [error] events",
+            "likely_causes": ["Timeout in :rocket:"],
+            "recommended_next_actions": ["Check [/health]"],
+        },
+    })
+
+    output = capsys.readouterr().out
+    assert "[info] 4xx" in output
+    assert "[staging] billing SEV-3: Check [error] events" in output
+    assert "Timeout in :rocket:" in output
+    assert "Check [/health]" in output
+    assert "[bold]" not in output
+
+
 @pytest.mark.parametrize("args", [[], ["old.json", "--latest"], ["--latest", "old.json"]])
 def test_inspector_requires_exactly_one_trace_source(monkeypatch, args) -> None:
     monkeypatch.setattr(sys, "argv", ["inspect_trace.py", *args])
