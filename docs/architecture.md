@@ -35,7 +35,7 @@ flowchart TD
 1. Load and validate an `IncidentInput`.
 2. Execute the fixed read-only tool sequence. The model does not choose arbitrary tools; this is a deliberate safety and evaluation boundary.
 3. Build a context package from metrics, deploys, logs, runbooks, owner data, and deterministic severity classification.
-4. Ask the configured OpenAI model for a structured `TriageReport`, or use deterministic fallback mode for local/CI reproducibility.
+4. Generate a deterministic `TriageReport` locally by default. With `--openai` and a configured key, send the context to the model and validate its response against the schema, incident identity, service and successful tool calls.
 5. Validate the report with Pydantic.
 6. Run final-output safety checks for destructive operational language.
 7. Persist an `AgentTrace` with tool calls, arguments, summaries, prompt hash, safety status, latency, and estimated cost.
@@ -48,9 +48,9 @@ In the original fixed-sequence runner (`agent.py`), a caught tool exception does
 | Tool entry | Meaning |
 | --- | --- |
 | `success: true`, `result_summary: "0 records returned"` | The read completed but found no matching records. |
-| `success: false`, `result_summary: "tool failed"` | The read raised an exception; inspect `tool_calls[].error` for the cause. |
+| `success: false`, `result_summary: "tool failed"` | The read raised an exception; inspect `tool_calls[].error` for the exception class. |
 
-The terminal trace inspector shows success and summary but omits the error text; open the same JSON file for that detail. For example, a missing `logs.jsonl` and a successfully read empty log file both leave the report context without log observations. Failed tools are excluded from the context's `tools_used`; successful empty reads remain included.
+The terminal inspector shows success and summary. Trace JSON records the exception class and omits raw exception messages. For example, a missing `logs.jsonl` and a successfully read empty log file both leave the report context without log observations. Failed tools are excluded from the context's `tools_used`; successful empty reads remain included.
 
 A saved report or `safety_check.safe: true` does not establish successful evidence collection. The safety check detects forbidden report language, not missing observations. Tool entries retain arguments, summaries, status, and errors rather than the full returned collections, so diagnose evidence gaps using those fields, the referenced local fixtures, and the report's selected citations together.
 
@@ -58,7 +58,7 @@ A saved report or `safety_check.safe: true` does not establish successful eviden
 
 The original incident-triage harness searches direct-child `*.md` files in `data/runbooks/`; nested directories are not searched. Its query combines the incident summary and symptoms. This local retrieval path is separate from the security policy simulation.
 
-`runbooks.py` replaces query hyphens with spaces, lowercases whitespace-separated terms, and drops terms of two characters or fewer. It scores each file by case-insensitive substring occurrence counts, not semantic similarity or whole-word matching. Zero-score files are omitted; the tool returns up to three matches in descending score order, with filename order breaking ties.
+Runbook search lowercases alphanumeric tokens, drops stopwords and ignores terms shorter than three characters. Each distinct query term earns up to three points from document occurrences and three more for a first-level heading match. Repeated query terms have a maximum weight of two. The tool returns up to three positive-scoring files, sorted by score and then by filename.
 
 Matching examines the whole file, but each returned `snippet` is only the first 700 characters with surrounding whitespace stripped. A match late in a long runbook can therefore rank the file without appearing in its snippet. The deterministic report cites only the first returned runbook and at most 220 characters of that snippet. Put concise incident-identifying context near the beginning and inspect the returned evidence rather than assuming a successful search quotes the matching passage.
 
