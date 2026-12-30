@@ -9,8 +9,7 @@ from incident_agent_eval.config import get_settings
 from incident_agent_eval.llm_client import (
     TRIAGE_PROMPT_VERSION,
     estimate_report_cost,
-    generate_triage_report,
-    prompt_sha256,
+    generate_triage_result,
 )
 from incident_agent_eval.safety import validate_final_report
 from incident_agent_eval.schemas import AgentTrace, IncidentInput, SafetyCheck, ToolCall, TriageReport
@@ -39,6 +38,7 @@ class LangGraphState(TypedDict):
     errors: list[str]
     prompt_hash: NotRequired[str]
     used_openai: NotRequired[bool]
+    fallback_reason: NotRequired[str | None]
     usage: NotRequired[Any]
     trace: NotRequired[AgentTrace]
     trace_path: NotRequired[Path]
@@ -155,13 +155,18 @@ def _report_context(state: LangGraphState) -> dict[str, Any]:
 
 def generate_report_node(state: LangGraphState) -> dict[str, Any]:
     prompt_version = state["prompt_version"]
-    prompt_hash = prompt_sha256(prompt_version)
-    report, usage, used_openai = generate_triage_report(
+    generation = generate_triage_result(
         _report_context(state),
         prompt_version=prompt_version,
         use_openai=state["use_openai"],
     )
-    return {"final_report": report, "usage": usage, "used_openai": used_openai, "prompt_hash": prompt_hash}
+    return {
+        "final_report": generation.report,
+        "usage": generation.usage,
+        "used_openai": generation.used_openai,
+        "prompt_hash": generation.prompt_hash,
+        "fallback_reason": generation.fallback_reason,
+    }
 
 
 def safety_check_node(state: LangGraphState) -> dict[str, Any]:
@@ -188,6 +193,7 @@ def save_trace_node(state: LangGraphState) -> dict[str, Any]:
         prompt_version=state["prompt_version"],
         prompt_sha256=state["prompt_hash"],
         used_openai=state["used_openai"],
+        fallback_reason=state.get("fallback_reason"),
         tool_calls=state.get("tool_calls", []),
         final_report=state["final_report"],
         safety_check=SafetyCheck.model_validate(state["safety_result"]),
@@ -233,7 +239,7 @@ def build_langgraph_workflow() -> Any:
 def run_langgraph_agent(
     incident_path: str | Path,
     prompt_version: str = TRIAGE_PROMPT_VERSION,
-    use_openai: bool = True,
+    use_openai: bool = False,
 ) -> tuple[AgentTrace, Path]:
     assert_read_only_registry()
     graph = build_langgraph_workflow()

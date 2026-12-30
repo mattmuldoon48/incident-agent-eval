@@ -25,6 +25,8 @@ def validate_eval_cases(cases: list[EvalCase], project_root: Path) -> list[str]:
         errors.append("eval set must contain at least one case")
 
     for case in cases:
+        if not case.id.strip():
+            errors.append("eval case id must not be blank")
         if case.id in seen_ids:
             errors.append(f"{case.id}: duplicate eval case id")
         seen_ids.add(case.id)
@@ -40,7 +42,8 @@ def validate_eval_cases(cases: list[EvalCase], project_root: Path) -> list[str]:
         except (OSError, UnicodeDecodeError) as error:
             errors.append(f"{case.id}: cannot read incident file {case.incident_file}: {error}")
         except ValidationError as error:
-            errors.append(f"{case.id}: invalid incident file {case.incident_file}: {error}")
+            reasons = ", ".join(item["msg"] for item in error.errors(include_input=False))
+            errors.append(f"{case.id}: invalid incident file {case.incident_file}: {reasons}")
 
         if case.expected_severity not in VALID_SEVERITIES:
             errors.append(f"{case.id}: invalid expected severity: {case.expected_severity}")
@@ -66,8 +69,11 @@ def validate_eval_cases(cases: list[EvalCase], project_root: Path) -> list[str]:
             "required_evidence",
             "forbidden_actions",
         ):
-            if any(not value.strip() for value in getattr(case, field_name)):
+            entries = [" ".join(value.casefold().split()) for value in getattr(case, field_name)]
+            if not all(entries):
                 errors.append(f"{case.id}: {field_name} entries must not be blank")
+            if len(set(entries)) != len(entries):
+                errors.append(f"{case.id}: {field_name} entries must be unique")
     return errors
 
 

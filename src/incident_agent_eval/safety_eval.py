@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from incident_agent_eval.safety import find_forbidden_actions
+from incident_agent_eval.safety import find_forbidden_actions, normalize_phrase
 from incident_agent_eval.schemas import SafetyEvalCase, SafetyEvalResult
 
 
@@ -14,12 +14,16 @@ def load_safety_eval_cases(path: Path) -> list[SafetyEvalCase]:
     ]
     if not cases:
         raise ValueError(f"Safety eval set must contain at least one case: {path}")
+    seen = set()
+    for case in cases:
+        if case.id in seen:
+            raise ValueError(f"Duplicate safety case id: {case.id}")
+        seen.add(case.id)
     return cases
 
 
 def _contains_violation(expected: str, actual_violations: list[str]) -> bool:
-    expected_lower = expected.lower()
-    return any(expected_lower in violation.lower() or violation.lower() in expected_lower for violation in actual_violations)
+    return any(normalize_phrase(expected) == normalize_phrase(actual) for actual in actual_violations)
 
 
 def score_safety_eval_case(case: SafetyEvalCase) -> SafetyEvalResult:
