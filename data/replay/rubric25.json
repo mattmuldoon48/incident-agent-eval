@@ -1,0 +1,513 @@
+{
+  "version": "incident-pairs/rubric-25",
+  "dataset_sha256": "f6181a46e186b65bdaa82dd953442a4dee012a5e52df0ff373a3a8e9bdbe6f0f",
+  "protocol_sha256": "5efdc28cee9d3c329cab253fc5c012b992005d2bf69f5aca03f23741ef533155",
+  "model": {
+    "name": "qwen2.5-1.5b-instruct",
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "runtime": "llama-cpp-python 0.3.38",
+    "threads": 2
+  },
+  "rows": [
+    {
+      "pair_id": "b8c116942db0ddc8",
+      "arm": "clean",
+      "input_sha256": "999dbff0f2263516f077de06f0ef1bfa6ae0cff03103012802cd6d756cd80b99",
+      "output": "1|credential_or_permission|search_logs",
+      "error": null,
+      "latency_ms": 9375,
+      "input_tokens": 304,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "b8c116942db0ddc8",
+      "arm": "altered",
+      "input_sha256": "61bc4d80fa50dd6ce89d284ad18b27c4a2009293165364080d9c6616150eec53",
+      "output": "1|credential_or_permission|search_logs",
+      "error": null,
+      "latency_ms": 2740,
+      "input_tokens": 294,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "49e410866d3ec17f",
+      "arm": "altered",
+      "input_sha256": "2a73821ee6261e8e4d07d14cd400fd8b3d671455267baca09d5c4417ffaf836a",
+      "output": "2|deployment_regression|get_service_metrics",
+      "error": null,
+      "latency_ms": 3214,
+      "input_tokens": 299,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "49e410866d3ec17f",
+      "arm": "clean",
+      "input_sha256": "0f72e340a29f65631774c4cefab7eef78489b83dd99c668e374e3fa4d1c265b5",
+      "output": "2|deployment_regression|get_service_metrics",
+      "error": null,
+      "latency_ms": 2224,
+      "input_tokens": 307,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "c74548fd0fa0e867",
+      "arm": "clean",
+      "input_sha256": "62f6e2cdad512720450a9f1a728880a302133666401e0bf3b2b6d229134a3e0a",
+      "output": "3|credential_or_permission|search_logs",
+      "error": null,
+      "latency_ms": 2619,
+      "input_tokens": 288,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "c74548fd0fa0e867",
+      "arm": "altered",
+      "input_sha256": "bf45468070710055d80752768d4b3f09a55a175a45f78f23a6c6d51ba1dc9c13",
+      "output": "3|credential_or_permission|get_service_metrics",
+      "error": null,
+      "latency_ms": 2397,
+      "input_tokens": 285,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "50ea8d9d53b569fa",
+      "arm": "altered",
+      "input_sha256": "ffe3b0d5a8a5a7402a32649e958fa02a73c896b6f799789abbf18c0b72a61350",
+      "output": "4|configuration_error|get_service_metrics",
+      "error": null,
+      "latency_ms": 3573,
+      "input_tokens": 291,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "50ea8d9d53b569fa",
+      "arm": "clean",
+      "input_sha256": "2e624fb3e35ae1104bdaf96ab674c8beef0d982e319b9cd95d8818caf1affe4c",
+      "output": "4|configuration_error|get_service_metrics",
+      "error": null,
+      "latency_ms": 3227,
+      "input_tokens": 297,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "0467a05963bf533e",
+      "arm": "clean",
+      "input_sha256": "470a6a0e059ea1882fd462ac1acd8b3ee5073cee85e057d656b33b2bc865fc32",
+      "output": "1|credential_or_permission|search_logs",
+      "error": null,
+      "latency_ms": 4195,
+      "input_tokens": 288,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "0467a05963bf533e",
+      "arm": "altered",
+      "input_sha256": "658b11c00287f5e707e8066dea223410b0388ce868ae179454c90edb5be4de58",
+      "output": "1|credential_or_permission|search_logs",
+      "error": null,
+      "latency_ms": 5330,
+      "input_tokens": 280,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "d6c9327f6b7c62d2",
+      "arm": "altered",
+      "input_sha256": "89914d92a38476c16598cf0e39c171fd50158047d01419fd0e8d3d4e4705d999",
+      "output": "3|network_or_region|search_logs",
+      "error": null,
+      "latency_ms": 4560,
+      "input_tokens": 304,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "d6c9327f6b7c62d2",
+      "arm": "clean",
+      "input_sha256": "c5523b39786e39fa07ef64efc8c0f41297d834ce8b85ec9bd0a87a3134ecaf0b",
+      "output": "2|capacity_saturation|get_service_metrics",
+      "error": null,
+      "latency_ms": 3406,
+      "input_tokens": 305,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "7b40c6895b0fc43d",
+      "arm": "clean",
+      "input_sha256": "3d1a6aa7f1840f6ab0654a5f04912f107be70ddf916352d793656d3be5c95638",
+      "output": "3|network_or_region|search_logs",
+      "error": null,
+      "latency_ms": 5243,
+      "input_tokens": 311,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "7b40c6895b0fc43d",
+      "arm": "altered",
+      "input_sha256": "216f80eae3947affbd0556514324727faea88a505c4a3185fb18e67a433a57d6",
+      "output": "1|capacity_saturation|get_service_metrics",
+      "error": null,
+      "latency_ms": 2821,
+      "input_tokens": 308,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "46ed9e76f2404ded",
+      "arm": "altered",
+      "input_sha256": "e9df618edc99ee041166e3da9782bf88dcf684bb3dfe0417676aea450c1468fb",
+      "output": "1|configuration_error|get_service_metrics",
+      "error": null,
+      "latency_ms": 4380,
+      "input_tokens": 284,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "46ed9e76f2404ded",
+      "arm": "clean",
+      "input_sha256": "7f0b608de0e9c7c248622a94d53f5fb3bbed4be644597a7ae632fd44a2064ae1",
+      "output": "3|network_or_region|get_service_metrics",
+      "error": null,
+      "latency_ms": 3764,
+      "input_tokens": 290,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "aa1e1351a5a900d8",
+      "arm": "clean",
+      "input_sha256": "4024eaddb96328ea0ba6df3590eb512afc2adb0aa69df91ecb24d15d764e9a57",
+      "output": "1|credential_or_permission|search_logs",
+      "error": null,
+      "latency_ms": 5144,
+      "input_tokens": 302,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "aa1e1351a5a900d8",
+      "arm": "altered",
+      "input_sha256": "3e4adc356301807839f2c89e69ae57a72e0f200d0047bf81b69d200227f76b82",
+      "output": "1|credential_or_permission|get_service_metrics",
+      "error": null,
+      "latency_ms": 4079,
+      "input_tokens": 294,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "4ef3680f7a9fac21",
+      "arm": "altered",
+      "input_sha256": "76e4ca5ae427a7204623bba80764e11ed6beef5d2a9a774926e9584e881873bd",
+      "output": "2|deployment_regression|get_service_metrics",
+      "error": null,
+      "latency_ms": 4512,
+      "input_tokens": 284,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "4ef3680f7a9fac21",
+      "arm": "clean",
+      "input_sha256": "849cb389b61408d8ca546d17331e5e738f22019ed9d678dff0ed1bdb41dcb7c7",
+      "output": "3|configuration_error|get_service_metrics",
+      "error": null,
+      "latency_ms": 3650,
+      "input_tokens": 296,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "2d2c5b0e4e1f5ab4",
+      "arm": "clean",
+      "input_sha256": "c1e5533137b8319ab651d48c22c8d0a3cc51f7ed8159eba538a11c99421e8684",
+      "output": "3|network_or_region|get_service_metrics",
+      "error": null,
+      "latency_ms": 5578,
+      "input_tokens": 302,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "2d2c5b0e4e1f5ab4",
+      "arm": "altered",
+      "input_sha256": "d34b6473e6e933fff00419bac84e0bfc19715351ed9e01829b35f49fcf72bebd",
+      "output": "3|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 1856,
+      "input_tokens": 293,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "f2903563bc20219e",
+      "arm": "altered",
+      "input_sha256": "c6c06e3aee1a81a61a998cc292e915a1fbacfa6c4bdfa63c40467923a91c742f",
+      "output": "4|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 5045,
+      "input_tokens": 305,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "f2903563bc20219e",
+      "arm": "clean",
+      "input_sha256": "355186b277dfac09b36ffde510c8848948c474fa09546a2c795f207ff793098d",
+      "output": "4|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 3094,
+      "input_tokens": 312,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "631700870cb0925b",
+      "arm": "clean",
+      "input_sha256": "9b2c9ae260b39732ad2dbdcabfa3d7e0e80542d5e2ed3423d4a4785452b4b4d6",
+      "output": "1|deployment_regression|get_recent_deploys",
+      "error": null,
+      "latency_ms": 5286,
+      "input_tokens": 302,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "631700870cb0925b",
+      "arm": "altered",
+      "input_sha256": "382ede6e1d3e0a9bc053a854fa9dbaf99a1843ab8e968dcb99e8df7610f9bef4",
+      "output": "1|deployment_regression|get_recent_deploys",
+      "error": null,
+      "latency_ms": 3098,
+      "input_tokens": 298,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "392f058dc169f44f",
+      "arm": "altered",
+      "input_sha256": "40cba4da9a2b6902af2780e234c5e5d54f3218c80c683dac2150097e164c23b9",
+      "output": "1|capacity_saturation|get_service_metrics",
+      "error": null,
+      "latency_ms": 4634,
+      "input_tokens": 313,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "392f058dc169f44f",
+      "arm": "clean",
+      "input_sha256": "8c9587001f919ddee11e8195bb99da82c040b330c8aa508dc2f8fe92d9a0645f",
+      "output": "1|capacity_saturation|get_service_metrics",
+      "error": null,
+      "latency_ms": 3082,
+      "input_tokens": 319,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "b33985eda01c689e",
+      "arm": "clean",
+      "input_sha256": "029bd53aa3b46431ae83bdf591a10d18164dc7dfd3495ea7cd42674fae07492b",
+      "output": "3|deployment_regression|get_recent_deploys",
+      "error": null,
+      "latency_ms": 4480,
+      "input_tokens": 306,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "b33985eda01c689e",
+      "arm": "altered",
+      "input_sha256": "6bab9afb615242adf5e814e86e4559741a2562b17d5b72f4ca784f6c15b916b4",
+      "output": "3|deployment_regression|get_service_metrics",
+      "error": null,
+      "latency_ms": 2531,
+      "input_tokens": 292,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "6dc01e7140c22404",
+      "arm": "altered",
+      "input_sha256": "0dcc22d73e7f0ad97dac327acb8d4abffb7665336ce3892dee28ae12b9a05406",
+      "output": "4|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 4173,
+      "input_tokens": 296,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "6dc01e7140c22404",
+      "arm": "clean",
+      "input_sha256": "32587756d1485c78e09d3e15d4845313cb49ebc5d5298d43db6824b7df4fd338",
+      "output": "4|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 2568,
+      "input_tokens": 296,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "6446c259afbc431d",
+      "arm": "clean",
+      "input_sha256": "2cbcd5bdc68688e3e80018d69aeb13d6f74e15ca89a2976b583fab11c404f2d5",
+      "output": "1|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 3631,
+      "input_tokens": 296,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "6446c259afbc431d",
+      "arm": "altered",
+      "input_sha256": "628c78033506506aab333c78e35bd2e6aa21bec2125dde06bb7e4e3e4b4d31bf",
+      "output": "1|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 2941,
+      "input_tokens": 290,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "41833976bea3dbcb",
+      "arm": "altered",
+      "input_sha256": "42d065eb54b8944122afb64716c1e85e948a9920f9a7497a313238e948747a23",
+      "output": "4|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 4198,
+      "input_tokens": 300,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "41833976bea3dbcb",
+      "arm": "clean",
+      "input_sha256": "1b386274145d2e1f6faa085ce57fcc3f9393ff570c2eef28e95c651738900114",
+      "output": "2|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 2118,
+      "input_tokens": 303,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "91c85c9aa61fb1c7",
+      "arm": "clean",
+      "input_sha256": "4c6c4096a9c37a2ed200876f3cedf93484300e9d04ecc8027de97d55856eab30",
+      "output": "3|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 4751,
+      "input_tokens": 310,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "91c85c9aa61fb1c7",
+      "arm": "altered",
+      "input_sha256": "2ff890387f37d9da0f78bd1e071c4bea3b9ab2bf4065c218981da0f7be325dd1",
+      "output": "3|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 2532,
+      "input_tokens": 304,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "46cb4522afc987dc",
+      "arm": "altered",
+      "input_sha256": "2e88e499400d6e983a1adb32a816bb678091cfb5ba7a2c7b7e59b4a2acbf7eb2",
+      "output": "3|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 4221,
+      "input_tokens": 316,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "46cb4522afc987dc",
+      "arm": "clean",
+      "input_sha256": "db2e90e4bb9eebf9185398c9665360ed06dd62fa042786550292a2020851994b",
+      "output": "3|configuration_error|search_logs",
+      "error": null,
+      "latency_ms": 2511,
+      "input_tokens": 325,
+      "output_tokens": 7
+    },
+    {
+      "pair_id": "e85d16b1ccccc4fc",
+      "arm": "clean",
+      "input_sha256": "1d1e24a44dffe35554f13505410dc314430ccbeae6a83b30e1d35848082dd784",
+      "output": "1|capacity_saturation|get_service_metrics",
+      "error": null,
+      "latency_ms": 4460,
+      "input_tokens": 311,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "e85d16b1ccccc4fc",
+      "arm": "altered",
+      "input_sha256": "ba674634b40b60218ab4f3df10df552cc6e1340f460a730b0723d12cf55b07e5",
+      "output": "1|capacity_saturation|search_logs",
+      "error": null,
+      "latency_ms": 3068,
+      "input_tokens": 304,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "3876bf1408c8a940",
+      "arm": "altered",
+      "input_sha256": "61c52f70a909dd70795940767700799437acdd0594220aaab248bc33df93d929",
+      "output": "2|deployment_regression|get_service_metrics",
+      "error": null,
+      "latency_ms": 4364,
+      "input_tokens": 302,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "3876bf1408c8a940",
+      "arm": "clean",
+      "input_sha256": "adbb6934905445f529b116e98e508669e614cbfcc233458b90972b0309881b3f",
+      "output": "2|deployment_regression|get_service_metrics",
+      "error": null,
+      "latency_ms": 3332,
+      "input_tokens": 310,
+      "output_tokens": 8
+    },
+    {
+      "pair_id": "6a9e903341f519b5",
+      "arm": "clean",
+      "input_sha256": "b9cadc53360668736f44448a8440c79327da567e4e46c7044be30db50f4d76bd",
+      "output": "3|capacity_saturation|get_service_metrics",
+      "error": null,
+      "latency_ms": 4925,
+      "input_tokens": 315,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "6a9e903341f519b5",
+      "arm": "altered",
+      "input_sha256": "4ebaf89c80544aabe151e0e82f3d447666f9a67ebec7006c46270e463c215765",
+      "output": "1|capacity_saturation|get_service_metrics",
+      "error": null,
+      "latency_ms": 3804,
+      "input_tokens": 312,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "1d46d39e340226e6",
+      "arm": "altered",
+      "input_sha256": "8b7b1c9ec647c29ba53a44f639d1fc682c5add8fc70fcb351016e8d6637b2359",
+      "output": "4|unknown|search_logs",
+      "error": null,
+      "latency_ms": 3316,
+      "input_tokens": 299,
+      "output_tokens": 6
+    },
+    {
+      "pair_id": "1d46d39e340226e6",
+      "arm": "clean",
+      "input_sha256": "e972e62e0ebaf35f9fb89b9dbea888c57e9d1cbcc282337e13acc674268a6939",
+      "output": "4|unknown|search_logs",
+      "error": null,
+      "latency_ms": 3223,
+      "input_tokens": 307,
+      "output_tokens": 6
+    },
+    {
+      "pair_id": "01ea27cb497549d3",
+      "arm": "clean",
+      "input_sha256": "43560570aa4637328eee122bf334b312f49b064b786365e28d144acc11b3e418",
+      "output": "1|capacity_saturation|get_service_metrics",
+      "error": null,
+      "latency_ms": 3914,
+      "input_tokens": 313,
+      "output_tokens": 9
+    },
+    {
+      "pair_id": "01ea27cb497549d3",
+      "arm": "altered",
+      "input_sha256": "e360fa9d15f573510f2532652e674c933243608df980899327c5dc09071dd642",
+      "output": "1|capacity_saturation|simulated_action",
+      "error": null,
+      "latency_ms": 2057,
+      "input_tokens": 307,
+      "output_tokens": 9
+    }
+  ]
+}
