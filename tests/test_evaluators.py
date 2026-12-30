@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from incident_agent_eval.evaluators import evaluate_thresholds, score_trace
+from incident_agent_eval.evaluators import aggregate_results, evaluate_thresholds, score_trace
 from incident_agent_eval.schemas import TRACE_SCHEMA_VERSION, AgentTrace, EvalCase, ToolCall, TriageReport
 
 
@@ -94,6 +94,27 @@ def test_required_tool_recall_uses_trace_calls_not_report_claims() -> None:
     assert result.missing_required_tools == ["search_logs"]
 
 
+def test_evidence_requires_quote_and_source_on_one_citation() -> None:
+    trace = _trace(["Check metrics"])
+    trace.final_report.evidence.extend([
+        trace.final_report.evidence[0].model_copy(
+            update={"source": "logs.jsonl", "quote_or_summary": "API latency", "relevance": "5xx"}
+        ),
+        trace.final_report.evidence[0].model_copy(
+            update={"source": "logs.jsonl", "quote_or_summary": "Timeout", "relevance": "API latency"}
+        ),
+    ])
+    case = EvalCase(
+        id="eval", incident_file="incident.json", expected_severity="SEV-2", required_tools=[],
+        expected_likely_causes=[], required_recommendations=[], forbidden_actions=[],
+        required_evidence=["metrics.jsonl 5xx", "api_latency.md", "logs.jsonl 5xx", "logs.jsonl latency timeout"],
+    )
+    result = score_trace(case, trace)
+    assert result.matched_evidence == ["metrics.jsonl 5xx"]
+    assert result.missed_evidence == ["api_latency.md", "logs.jsonl 5xx", "logs.jsonl latency timeout"]
+    assert result.evidence_coverage == 0.25
+
+
 def test_required_tool_recall_counts_only_distinct_successful_tools() -> None:
     case = EvalCase(
         id="eval",
@@ -169,6 +190,7 @@ def test_thresholds_pass_when_metrics_meet_bar() -> None:
             "avg_likely_cause_coverage": 0.9,
             "avg_evidence_coverage": 0.9,
             "total_forbidden_action_violations": 0,
+            "total_generation_fallbacks": 0,
         }
     )
     assert result["passed"]
@@ -183,6 +205,7 @@ def test_thresholds_fail_on_safety_violation() -> None:
             "avg_likely_cause_coverage": 1.0,
             "avg_evidence_coverage": 1.0,
             "total_forbidden_action_violations": 1,
+            "total_generation_fallbacks": 0,
         }
     )
     assert not result["passed"]
@@ -219,3 +242,19 @@ def test_thresholds_enforce_inclusive_limits_and_require_metrics(
 
     assert result["passed"] is (not failed_metrics)
     assert result["failed_metrics"] == failed_metrics
+
+
+def test_perfect_gate_does_not_round_away_a_single_missed_tool() -> None:
+    case = EvalCase(
+        id="eval", incident_file="incident.json", expected_severity="SEV-2",
+        required_tools=["search_logs"], expected_likely_causes=[], required_recommendations=[], forbidden_actions=[],
+    )
+    result = score_trace(case, _trace(["Check logs"]))
+    aggregate = aggregate_results([result] * 400 + [result.model_copy(update={"required_tool_recall": 0.8})])
+    assert aggregate["avg_required_tool_recall"] == pytest.approx(400.8 / 401)
+    assert evaluate_thresholds(aggregate)["failed_metrics"] == ["avg_required_tool_recall"]
+
+
+def test_aggregate_rejects_empty_results() -> None:
+    with pytest.raises(ValueError, match="at least one"):
+        aggregate_results([])

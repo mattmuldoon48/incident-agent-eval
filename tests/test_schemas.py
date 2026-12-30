@@ -298,3 +298,9 @@ def test_safety_check_state_must_match_violations(
 def test_agent_trace_rejects_unsupported_schema_version() -> None:
     with pytest.raises(ValidationError, match="Unsupported trace schema_version"):
         AgentTrace(**_agent_trace_payload(schema_version="99.0"))
+
+
+@pytest.mark.parametrize("invalid", [{"incident_id": "another"}, {"trace_id": "../not-an-id"}])
+def test_agent_trace_identifiers_are_consistent_and_safe_for_filenames(invalid) -> None:
+    with pytest.raises(ValidationError):
+        AgentTrace(**_agent_trace_payload(**invalid))

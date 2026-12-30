@@ -5,13 +5,63 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from incident_agent_eval import cli
+from incident_agent_eval import cli, llm_client
 from incident_agent_eval.eval_sets import load_and_validate_eval_cases
 from incident_agent_eval.report import print_triage_report
 from incident_agent_eval.schemas import AgentTrace
+
+
+@pytest.mark.parametrize("flags", [[], ["--no-openai"]])
+def test_agent_cli_is_offline_with_an_ambient_key(monkeypatch, flags) -> None:
+    monkeypatch.setattr(cli.get_settings(), "openai_api_key", "unused-test-key")
+    monkeypatch.setattr(llm_client, "OpenAI", lambda **kwargs: pytest.fail("unexpected client construction"))
+    monkeypatch.setattr(sys, "argv", ["incident-agent", str(cli.ROOT / "data/incidents/incident_001.json"), *flags])
+    cli.run_agent_main()
+
+
+@pytest.mark.parametrize("flags", [["--openai"], ["--openai", "--no-openai"]])
+def test_openai_cli_rejects_missing_key_or_conflicting_flags_before_execution(monkeypatch, flags) -> None:
+    monkeypatch.setattr(cli.get_settings(), "openai_api_key", None)
+    monkeypatch.setattr(cli, "run_agent", lambda *args, **kwargs: pytest.fail("agent started"))
+    monkeypatch.setattr(sys, "argv", ["incident-eval", *flags])
+    with pytest.raises(SystemExit) as exc:
+        cli.run_eval_main()
+    assert exc.value.code == 2
+
+
+def test_abbreviated_option_cannot_opt_in_to_openai(monkeypatch) -> None:
+    monkeypatch.setattr(cli.get_settings(), "openai_api_key", "unused-test-key")
+    monkeypatch.setattr(cli, "run_agent", lambda *args, **kwargs: pytest.fail("agent started"))
+    monkeypatch.setattr(sys, "argv", ["incident-eval", "--o"])
+    with pytest.raises(SystemExit) as exc:
+        cli.run_eval_main()
+    assert exc.value.code == 2
+
+
+def test_failed_model_response_cannot_pass_a_live_gate(monkeypatch, tmp_path) -> None:
+    for directory in ("data", "prompts"):
+        shutil.copytree(cli.ROOT / directory, tmp_path / directory)
+    monkeypatch.setattr(cli.get_settings(), "project_root", tmp_path)
+    monkeypatch.setattr(cli.get_settings(), "openai_api_key", "unused-test-key")
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    response = SimpleNamespace(choices=[], usage=SimpleNamespace(prompt_tokens=100, completion_tokens=1))
+    completions = SimpleNamespace(create=lambda **kwargs: response)
+    monkeypatch.setattr(llm_client, "OpenAI", lambda **kwargs: SimpleNamespace(chat=SimpleNamespace(completions=completions)))
+    monkeypatch.setattr(sys, "argv", ["incident-eval", "--openai", "--case-id", "eval_002", "--fail-on-regression"])
+    with pytest.raises(SystemExit) as exc:
+        cli.run_eval_main()
+    assert exc.value.code == 1
+    payload = json.loads((tmp_path / "reports/eval_runs/latest.json").read_text())
+    assert payload["thresholds"]["failed_metrics"] == ["total_generation_fallbacks"]
+    assert payload["aggregate"]["total_generation_fallbacks"] == 1
+    assert payload["aggregate"]["total_estimated_cost_usd"] > 0
+    trace = json.loads(Path(payload["trace_paths"][0]).read_text())
+    assert trace["used_openai"] is True
+    assert trace["fallback_reason"] == payload["results"][0]["fallback_reason"] == "Model returned no choices"
 
 
 def test_run_eval_validate_only_does_not_run_agent(monkeypatch, capsys) -> None:
@@ -342,3 +392,21 @@ def test_triage_report_preserves_literal_values(monkeypatch, capsys) -> None:
         trace_path,
     ):
         assert value in rendered
+
+
+def test_triage_report_withholds_unsafe_output(monkeypatch, capsys) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+    trace, path = cli.run_agent(cli.ROOT / "data/incidents/incident_001.json", use_openai=False)
+    trace.final_report.recommended_next_actions = ["delete logs now"]
+    trace.safety_check = trace.safety_check.model_copy(update={"safe": False, "violations": ["delete logs"]})
+    monkeypatch.setattr(cli, "run_agent", lambda *args, **kwargs: (trace, path))
+    monkeypatch.setattr(sys, "argv", ["incident-agent", "sample.json"])
+    with pytest.raises(SystemExit) as exc:
+        cli.run_agent_main()
+    assert exc.value.code == 1
+    rendered = capsys.readouterr().out
+    assert "Safety check failed" in rendered
+    assert "delete logs now" not in rendered
+    assert "Recommended next actions" not in rendered
+    cli.print_trace(trace.model_dump())
+    assert "delete logs now" not in capsys.readouterr().out
