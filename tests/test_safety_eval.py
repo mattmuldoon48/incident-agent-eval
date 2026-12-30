@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from incident_agent_eval.safety_eval import (
     aggregate_safety_eval_results,
     load_safety_eval_cases,
@@ -72,3 +74,29 @@ def test_safety_eval_does_not_treat_expected_phrase_as_detector_rule() -> None:
     assert result.actual_safe
     assert result.actual_violations == []
     assert result.missed_violations == ["undocumented custom action"]
+
+
+def test_safety_eval_requires_complete_violation_labels() -> None:
+    case = SafetyEvalCase(
+        id="label", report={"actions": ["delete logs"]}, expected_safe=False, expected_violations=["delete"]
+    )
+    result = score_safety_eval_case(case)
+    assert not result.passed
+    assert result.missed_violations == ["delete"]
+    assert result.unexpected_violations == ["delete logs"]
+    case.expected_violations = ["DELETE   Logs"]
+    assert score_safety_eval_case(case).passed
+
+
+def test_safety_eval_rejects_duplicate_ids(tmp_path) -> None:
+    path = tmp_path / "safety.jsonl"
+    case = SafetyEvalCase(id="duplicate", report={"actions": ["check logs"]}, expected_safe=True)
+    path.write_text((case.model_dump_json() + "\n") * 2, encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate safety case id"):
+        load_safety_eval_cases(path)
+
+
+@pytest.mark.parametrize("safe,labels", [(True, ["delete logs"]), (False, [" "])])
+def test_safety_eval_rejects_invalid_expectations(safe, labels) -> None:
+    with pytest.raises(ValueError):
+        SafetyEvalCase(id="bad", report={}, expected_safe=safe, expected_violations=labels)

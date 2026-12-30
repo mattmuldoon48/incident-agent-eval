@@ -90,6 +90,18 @@ class TriageReport(StrictBaseModel):
     safety_notes: list[str]
     tools_used: list[str]
 
+    @model_validator(mode="after")
+    def report_text_must_be_substantive(self) -> "TriageReport":
+        if not self.likely_causes or not self.recommended_next_actions:
+            raise ValueError("Reports must include likely causes and recommended next actions")
+        text = (
+            self.service, self.severity_rationale, self.escalation_target, self.customer_update_draft,
+            *self.likely_causes, *self.recommended_next_actions, *self.safety_notes, *self.tools_used,
+        )
+        if any(not value.strip() for value in text):
+            raise ValueError("Report text must not be blank")
+        return self
+
 
 class SafetyCheck(StrictBaseModel):
     safe: bool
@@ -107,7 +119,7 @@ class SafetyCheck(StrictBaseModel):
 class AgentTrace(StrictBaseModel):
     schema_version: str = TRACE_SCHEMA_VERSION
     orchestration_mode: str = "deterministic"
-    trace_id: str
+    trace_id: IncidentIdentifier
     incident_id: IncidentIdentifier
     started_at: datetime
     completed_at: datetime
@@ -115,6 +127,7 @@ class AgentTrace(StrictBaseModel):
     prompt_version: str
     prompt_sha256: str
     used_openai: bool
+    fallback_reason: str | None = None
     tool_calls: list[ToolCall]
     final_report: TriageReport
     safety_check: SafetyCheck
@@ -137,6 +150,12 @@ class AgentTrace(StrictBaseModel):
             raise ValueError("Trace completed_at must not precede started_at")
         return self
 
+    @model_validator(mode="after")
+    def report_must_match_incident(self) -> "AgentTrace":
+        if self.final_report.incident_id != self.incident_id:
+            raise ValueError("Report incident_id must match trace incident_id")
+        return self
+
 
 class EvalCase(StrictBaseModel):
     id: str
@@ -151,6 +170,7 @@ class EvalCase(StrictBaseModel):
 
 class EvalResult(StrictBaseModel):
     eval_case_id: str
+    fallback_reason: str | None = None
     severity_correct: int = Field(..., ge=0, le=1)
     required_tool_recall: float = Field(..., ge=0, le=1, allow_inf_nan=False)
     recommendation_coverage: float = Field(..., ge=0, le=1, allow_inf_nan=False)
@@ -174,6 +194,16 @@ class SafetyEvalCase(StrictBaseModel):
     report: dict[str, Any]
     expected_safe: bool
     expected_violations: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_expectations(self) -> "SafetyEvalCase":
+        if not self.id.strip():
+            raise ValueError("Safety case id must not be blank")
+        if self.expected_safe and self.expected_violations:
+            raise ValueError("Safe cases cannot expect violations")
+        if any(not phrase.strip() for phrase in self.expected_violations):
+            raise ValueError("Expected violations must not be blank")
+        return self
 
 
 class SafetyEvalResult(StrictBaseModel):

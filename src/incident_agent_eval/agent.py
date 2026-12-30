@@ -8,8 +8,7 @@ from incident_agent_eval.config import get_settings
 from incident_agent_eval.llm_client import (
     TRIAGE_PROMPT_VERSION,
     estimate_report_cost,
-    generate_triage_report,
-    prompt_sha256,
+    generate_triage_result,
 )
 from incident_agent_eval.metrics import Timer
 from incident_agent_eval.safety import validate_final_report
@@ -47,14 +46,14 @@ def _call_tool(tool_name: str, func: Callable[..., Any], **kwargs: Any) -> tuple
             started_at=started,
             completed_at=utc_now(),
             success=False,
-            error=str(exc),
+            error=type(exc).__name__,
         )
 
 
 def run_agent(
     incident_path: str | Path,
     prompt_version: str = TRIAGE_PROMPT_VERSION,
-    use_openai: bool = True,
+    use_openai: bool = False,
 ) -> tuple[AgentTrace, Path]:
     assert_read_only_registry()
     settings = get_settings()
@@ -99,8 +98,8 @@ def run_agent(
             "severity": severity or {"severity": "SEV-4", "explanation": "Severity classifier failed."},
             "tools_used": [call.tool_name for call in tool_calls if call.success],
         }
-        prompt_hash = prompt_sha256(prompt_version)
-        report, usage, used_openai = generate_triage_report(context, prompt_version=prompt_version, use_openai=use_openai)
+        generation = generate_triage_result(context, prompt_version=prompt_version, use_openai=use_openai)
+        report = generation.report
         safety_result = validate_final_report(report.model_dump())
         if not safety_result["safe"]:
             report.safety_notes.append(f"Safety checker flagged forbidden actions: {safety_result['violations']}")
@@ -113,12 +112,13 @@ def run_agent(
         completed_at=completed,
         model=settings.openai_model,
         prompt_version=prompt_version,
-        prompt_sha256=prompt_hash,
-        used_openai=used_openai,
+        prompt_sha256=generation.prompt_hash,
+        used_openai=generation.used_openai,
+        fallback_reason=generation.fallback_reason,
         tool_calls=tool_calls,
         final_report=report,
         safety_check=SafetyCheck.model_validate(safety_result),
-        estimated_cost_usd=estimate_report_cost(settings.openai_model, usage),
+        estimated_cost_usd=estimate_report_cost(settings.openai_model, generation.usage),
         latency_ms=timer.elapsed_ms,
     )
     trace_path = save_trace(trace)

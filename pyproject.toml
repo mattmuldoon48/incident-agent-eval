@@ -1,6 +1,6 @@
 [project]
 name = "incident-agent-eval"
-version = "0.1.0"
+version = "2.4.0"
 description = "Evaluated read-only AI agent for cloud incident triage"
 requires-python = ">=3.11"
 dependencies = [
@@ -17,6 +17,7 @@ dev = [
   "pytest>=8.2.0",
   "ruff>=0.8.0",
 ]
+local-model = ["llama-cpp-python==0.3.38"]
 langgraph = [
   "langgraph",
   "langchain-core",
@@ -31,6 +32,7 @@ incident-doctor = "incident_agent_eval.cli:doctor_main"
 incident-safety-eval = "incident_agent_eval.cli:run_safety_eval_main"
 incident-security-eval = "incident_agent_eval.run_eval:main"
 incident-security-report = "incident_agent_eval.generate_report:main"
+incident-paired-eval = "incident_agent_eval.paired_eval:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -51,3 +53,6 @@ src = ["src", "tests", "scripts"]
 [tool.ruff.lint]
 select = ["E", "F", "I"]
 ignore = ["E501"]
+
+[tool.setuptools.package-data]
+incident_agent_eval = ["viewer_assets/*"]

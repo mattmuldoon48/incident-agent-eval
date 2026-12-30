@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
@@ -17,17 +18,19 @@ from incident_agent_eval.eval_sets import load_and_validate_eval_cases
 from incident_agent_eval.evaluators import DEFAULT_THRESHOLDS, aggregate_results, evaluate_thresholds, score_trace
 from incident_agent_eval.llm_client import TRIAGE_PROMPT_VERSION
 from incident_agent_eval.report import print_eval_table, print_triage_report
+from incident_agent_eval.safety import find_forbidden_actions
 from incident_agent_eval.safety_eval import (
     aggregate_safety_eval_results,
     load_safety_eval_cases,
     score_safety_eval_case,
 )
-from incident_agent_eval.schemas import EvalCase, SafetyEvalResult
+from incident_agent_eval.schemas import EvalCase, SafetyCheck, SafetyEvalResult
 
 ROOT = get_settings().project_root
 
 RESULT_COLUMNS = [
     "eval_case_id",
+    "fallback_reason",
     "severity_correct",
     "required_tool_recall",
     "likely_cause_coverage",
@@ -72,7 +75,7 @@ def write_csv_report(path: Path, payload: dict) -> None:
         writer = csv.DictWriter(handle, fieldnames=RESULT_COLUMNS)
         writer.writeheader()
         for row in payload["results"]:
-            writer.writerow({column: _csv_value(row.get(column, [])) for column in RESULT_COLUMNS})
+            writer.writerow({column: _csv_value(row.get(column, "")) for column in RESULT_COLUMNS})
 
 
 def _csv_value(value: Any) -> str | int | float:
@@ -134,6 +137,7 @@ def write_markdown_report(path: Path, payload: dict) -> None:
             [
                 f"### `{row['eval_case_id']}`",
                 "",
+                f"- Generation fallback: `{row.get('fallback_reason') or 'none'}`",
                 f"- Missing tools: `{', '.join(row['missing_required_tools']) or 'none'}`",
                 f"- Missed likely causes: `{', '.join(row['missed_likely_causes']) or 'none'}`",
                 f"- Missed evidence: `{', '.join(row['missed_evidence']) or 'none'}`",
@@ -164,8 +168,8 @@ def print_case_list(cases: list[EvalCase]) -> None:
     table.add_column("required tools")
     for case in cases:
         table.add_row(
-            case.id,
-            case.incident_file,
+            Text(case.id),
+            Text(case.incident_file),
             case.expected_severity,
             str(len(case.required_tools)),
         )
@@ -235,6 +239,26 @@ def doctor_main() -> None:
         raise SystemExit(1)
 
 
+def parse_triage_options(parser: argparse.ArgumentParser) -> argparse.Namespace:
+    # A partial option such as --o must never enable a paid request.
+    parser.allow_abbrev = False
+    backend = parser.add_mutually_exclusive_group()
+    backend.add_argument(
+        "--openai",
+        action="store_true",
+        help="Send incident context to OpenAI for report generation. Requires OPENAI_API_KEY and may incur charges.",
+    )
+    backend.add_argument(
+        "--no-openai", dest="openai", action="store_false", help="Generate local deterministic reports (default)."
+    )
+    parser.set_defaults(openai=False)
+    args = parser.parse_args()
+    if args.openai and not (getattr(args, "validate_only", False) or getattr(args, "list_cases", False)):
+        if not (get_settings().openai_api_key or "").strip():
+            parser.error("--openai requires OPENAI_API_KEY")
+    return args
+
+
 def run_agent_main() -> None:
     parser = argparse.ArgumentParser(description="Run incident triage for one incident JSON file.")
     parser.add_argument("incident_file", help="Path to incident JSON file.")
@@ -243,14 +267,11 @@ def run_agent_main() -> None:
         default=TRIAGE_PROMPT_VERSION,
         help="Prompt file stem from prompts/, for example triage_agent_v1.",
     )
-    parser.add_argument(
-        "--no-openai",
-        action="store_true",
-        help="Force deterministic fallback generation even when OPENAI_API_KEY is set.",
-    )
-    args = parser.parse_args()
-    trace, trace_path = run_agent(args.incident_file, prompt_version=args.prompt_version, use_openai=not args.no_openai)
+    args = parse_triage_options(parser)
+    trace, trace_path = run_agent(args.incident_file, prompt_version=args.prompt_version, use_openai=args.openai)
     print_triage_report(trace, str(trace_path))
+    if not trace.safety_check.safe:
+        raise SystemExit(1)
 
 
 def run_eval_main() -> None:
@@ -271,11 +292,6 @@ def run_eval_main() -> None:
         help="Prompt file stem from prompts/, for example triage_agent_v1.",
     )
     parser.add_argument(
-        "--no-openai",
-        action="store_true",
-        help="Force deterministic fallback generation even when OPENAI_API_KEY is set.",
-    )
-    parser.add_argument(
         "--validate-only",
         action="store_true",
         help="Validate the eval set and exit without running the agent.",
@@ -290,7 +306,7 @@ def run_eval_main() -> None:
         action="store_true",
         help="List eval cases and exit without running the agent.",
     )
-    args = parser.parse_args()
+    args = parse_triage_options(parser)
 
     eval_path = Path(args.eval_set)
     if not eval_path.is_absolute():
@@ -308,7 +324,7 @@ def run_eval_main() -> None:
     models = set()
     used_openai = False
     for case in cases:
-        trace, trace_path = run_agent(ROOT / case.incident_file, prompt_version=args.prompt_version, use_openai=not args.no_openai)
+        trace, trace_path = run_agent(ROOT / case.incident_file, prompt_version=args.prompt_version, use_openai=args.openai)
         results.append(score_trace(case, trace))
         trace_paths.append(str(trace_path))
         models.add(trace.model)
@@ -362,12 +378,12 @@ def print_safety_eval_table(results: list[SafetyEvalResult], aggregate: dict[str
     table.add_column("unexpected")
     for result in results:
         table.add_row(
-            result.eval_case_id,
+            Text(result.eval_case_id),
             str(result.passed),
             str(result.expected_safe),
             str(result.actual_safe),
-            ", ".join(result.missed_violations) or "none",
-            ", ".join(result.unexpected_violations) or "none",
+            Text(", ".join(result.missed_violations) or "none"),
+            Text(", ".join(result.unexpected_violations) or "none"),
         )
     console = Console()
     console.print(table)
@@ -440,16 +456,27 @@ def print_trace(payload: dict) -> None:
     for call in payload["tool_calls"]:
         table.add_row(call["tool_name"], str(call["success"]), call["result_summary"])
     console.print(table)
-    report = payload["final_report"]
-    console.print(Text(report["service"], style="bold"), f"{report['severity']}: {report['severity_rationale']}")
+    if payload.get("fallback_reason"):
+        console.print(f"Using deterministic fallback. {payload['fallback_reason']}.")
     console.print(
         f"Schema: {payload.get('schema_version', 'unknown')} | Model: {payload['model']} | "
         f"Prompt: {payload.get('prompt_version', 'unknown')} "
         f"({payload.get('prompt_sha256', 'unknown')[:12]}) | OpenAI: {payload.get('used_openai', 'unknown')} | "
         f"Orchestration: {payload.get('orchestration_mode', 'deterministic')}"
     )
-    safety = payload.get("safety_check", {})
-    console.print(f"Safety: {safety.get('safe', 'unknown')} violations={safety.get('violations', [])}")
+    try:
+        safety = SafetyCheck.model_validate(payload.get("safety_check"), strict=True)
+    except ValidationError:
+        console.print("Missing or invalid safety check. Report withheld for human review.")
+        return
+    report = payload["final_report"]
+    # A saved trace may have been edited or scored with an older checker.
+    if not safety.safe or find_forbidden_actions(report):
+        console.print("Safety: False")
+        console.print("Report withheld for human review.")
+        return
+    console.print("Safety: True")
+    console.print(Text(report["service"], style="bold"), f"{report['severity']}: {report['severity_rationale']}")
     console.print("Likely causes: " + ", ".join(report["likely_causes"]))
     console.print("Next actions: " + " | ".join(report["recommended_next_actions"]))
 

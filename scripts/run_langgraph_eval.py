@@ -9,6 +9,7 @@ from incident_agent_eval.cli import (
     ROOT,
     display_path,
     filter_cases,
+    parse_triage_options,
     print_case_list,
     write_csv_report,
     write_markdown_report,
@@ -38,11 +39,6 @@ def main() -> None:
         help="Prompt file stem from prompts/, for example triage_agent_v1.",
     )
     parser.add_argument(
-        "--no-openai",
-        action="store_true",
-        help="Force deterministic fallback generation even when OPENAI_API_KEY is set.",
-    )
-    parser.add_argument(
         "--validate-only",
         action="store_true",
         help="Validate the eval set and exit without running the agent.",
@@ -57,7 +53,7 @@ def main() -> None:
         action="store_true",
         help="List eval cases and exit without running the agent.",
     )
-    args = parser.parse_args()
+    args = parse_triage_options(parser)
 
     eval_path = Path(args.eval_set)
     if not eval_path.is_absolute():
@@ -78,7 +74,7 @@ def main() -> None:
         trace, trace_path = run_langgraph_agent(
             ROOT / case.incident_file,
             prompt_version=args.prompt_version,
-            use_openai=not args.no_openai,
+            use_openai=args.openai,
         )
         results.append(score_trace(case, trace))
         trace_paths.append(str(trace_path))

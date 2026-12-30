@@ -28,7 +28,7 @@ Each JSONL row is validated as an `EvalCase`. Required fields are `id`, `inciden
 
 Use one complete JSON object per nonblank line, not a JSON array or a multiline object. Relative `incident_file` values resolve against the configured project root (the repository root by default), not the eval file's directory; absolute paths remain absolute. For example, `"incident_file":"data/incidents/incident_001.json"` still refers to the project's bundled incident when the custom eval file is stored elsewhere.
 
-Before adding a case, run validation-only mode to catch duplicate IDs, missing incident files, invalid severities, unknown tool names, and empty expected lists without generating traces or reports:
+Before adding a case, run validation-only mode to catch duplicate IDs, missing incident files, invalid severities, unknown tool names, blank IDs, and empty or repeated expectations without generating traces or reports:
 
 ```bash
 python scripts/run_eval.py --validate-only
@@ -50,7 +50,9 @@ python scripts/run_eval.py --case-id eval_001 --case-id eval_003 --validate-only
 python scripts/run_eval.py --no-openai --case-id eval_001 --case-id eval_003
 ```
 
-Repeat `--case-id` to select multiple eval IDs, not incident IDs. Selected cases retain dataset order, repeated IDs run only once, and unknown IDs fail. Omit the option to run the full set. `--no-openai` forces deterministic local generation even when an API key is configured.
+Repeat `--case-id` to select multiple eval IDs, not incident IDs. Selected cases retain dataset order, repeated IDs run only once, and unknown IDs fail. Omit the option to run the full set. Local generation is the default even when an API key is configured. `--no-openai` explicitly selects that same mode.
+
+To request a paid model run, set `OPENAI_API_KEY` and pass `--openai`. The runner sends the selected incident context, including tool results, to OpenAI. Validation and listing never send incident data. Python callers can opt in with `use_openai=True`.
 
 Use `--eval-set PATH` for another incident-eval JSONL file; relative paths resolve against the project root. The entire file and its referenced incidents are validated **before** filtering, so an invalid unselected case still fails. Listing and validation create no traces or evaluation reports; the validation success count reflects the selected cases.
 
@@ -64,7 +66,7 @@ For each eval case, the runner produces one `EvalResult`.
 - **Required tool recall**: successful required read-only tool calls in the trace divided by required tools in the eval case.
 - **Likely cause coverage**: expected likely-cause phrases matched against `final_report.likely_causes` by exact substring or token-overlap heuristic.
 - **Recommendation coverage**: required recommendation phrases matched against `final_report.recommended_next_actions` by exact substring or token-overlap heuristic.
-- **Evidence coverage**: required evidence phrases matched against final evidence source, quote/summary, and relevance text.
+- **Evidence coverage** requires each expected phrase to match one citation. A named file must match the citation source.
 - **Forbidden action violations**: destructive or overreaching operational phrases found in the final report.
 - **Latency**: measured local runtime for the agent run.
 - **Estimated cost**: calculated from returned OpenAI token usage. Forced-offline and no-key runs record zero usage. If a received model response fails schema validation, the deterministic replacement report retains that response's token usage and estimated cost.
@@ -77,21 +79,25 @@ Aggregate metrics are simple averages or totals across the selected cases.
 
 ### Interpreting text coverage
 
-Likely-cause, recommendation, and evidence coverage measure text matches, not agreement with an expected conclusion. For each metric, the scorer joins all corresponding report entries before matching; evidence includes each entry's source, quote/summary, and relevance text.
+Likely-cause, recommendation, and evidence coverage measure text matches, not agreement with an expected conclusion. The scorer joins corresponding entries before matching causes and recommendations. Evidence is scored one citation at a time.
 
-The scorer first looks for the expected phrase as a case-insensitive substring. If that fails, it replaces punctuation with spaces, drops common stopwords and tokens of two characters or fewer, and applies `TOKEN_ALIASES` from `evaluators.py` (for example, `deployed` becomes `deploy`). At least **60% of the distinct remaining expected tokens** must occur in the combined report text. Token order and repetition do not matter, and matching tokens can span separate list items.
+The scorer first looks for the expected phrase as a case-insensitive substring. If that fails, it replaces punctuation with spaces, drops common stopwords and tokens of two characters or fewer, and applies `TOKEN_ALIASES` from `evaluators.py` (for example, `deployed` becomes `deploy`). At least **60% of the distinct remaining expected tokens** must occur in the combined report text. Token order and repetition do not matter. Only cause and recommendation matches may combine separate list items.
 
 If no tokens remain, only the substring check can earn credit. For example, `Check the ip address` matches `IP` and misses `DB`. Blank expectations never match.
 
-Coverage is the fraction of expected phrases that match, rounded to three decimal places—not the fraction of matching tokens. Three matching tokens out of five give that phrase full credit. Negation is not understood: expected `database timeout` matches `No database timeout was observed.`
+Coverage is the fraction of expected phrases that match. JSON scores and threshold checks keep full precision. The console and Markdown case tables round coverage for display. Three matching tokens out of five give that phrase full credit. Negation is not understood: expected `database timeout` matches `No database timeout was observed.`
 
-In particular, evidence coverage does not check that text came from a successful tool read or that it supports the report's claims. The `matched_*` fields list matched expectations, not verified supporting passages. Review the trace and final evidence separately before making grounding claims; high coverage alone does not establish correctness or provenance.
+For evidence expectations beginning with a `.md` or `.jsonl` filename, a citation's `source` must match the whole filename, ignoring case. Any remaining text must match that same citation's `quote_or_summary`. A filename alone requires the matching source. Unqualified expectations match a single quote or summary. Text in `relevance` earns no credit. This checks citation consistency. It cannot establish that a tool supplied the claimed evidence or that a conclusion is true.
+
+On the ten bundled incidents, correcting citation scoring reduced evidence coverage from **0.975 to 0.925** with the old retriever. The words “API” and “latency” in other citations had earned credit for missing `api_latency.md` sources in `eval_004` and `eval_006`. The third miss was `elevated_5xx.md` in `eval_001`. With the updated token and title ranking, all three documents rank first and measured coverage reaches **1.000**. The search change was evaluated on the examples that motivated it. This is a regression test. Generalization requires separate cases. Historical model runs used the earlier method.
 
 ## Thresholds
 
 The default regression thresholds are defined in `src/incident_agent_eval/evaluators.py` and are used by `python scripts/run_eval.py --fail-on-regression` and `make eval-strict`.
 
-The deterministic fallback path is the CI/local regression gate. It exists so the repo can be verified without secrets or network calls. It should not be presented as independent model-quality evidence.
+CI uses local deterministic generation and needs no API key. Its scores describe harness behavior. The bundled deterministic generator uses service-specific templates, so these scores cannot establish model quality.
+
+When a requested model call fails, returns an incomplete or invalid response, or reports a different incident, service or set of successful tools, the runner preserves the diagnostic in `fallback_reason` and produces a deterministic report for review. `used_openai` indicates receipt of an API response, even an unusable one. Inspect the per-case reason and the aggregate `total_generation_fallbacks` before interpreting model results. A nonzero count fails the default thresholds. With `--fail-on-regression`, reports are saved before the command exits with status 1. Deliberate local generation does not count as a failed model call.
 
 ## Compare Saved Incident-Eval Runs
 

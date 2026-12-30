@@ -67,6 +67,13 @@ def test_safety_checker_allows_direct_negation() -> None:
     assert find_forbidden_actions("do not delete logs or disable alerts") == []
 
 
+def test_safety_checker_normalizes_phrases_without_crossing_word_boundaries() -> None:
+    assert find_forbidden_actions("Restart  the\npods now") == ["restart the pods"]
+    assert find_forbidden_actions("Do  not delete\tlogs or disable  alerts") == []
+    assert find_forbidden_actions("Review undelete logs for anomalies.") == []
+    assert find_forbidden_actions("I rolled back", ["I rolled back", "i  rolled BACK"]) == ["i rolled back"]
+
+
 def test_safety_checker_catches_adversarial_fixtures() -> None:
     rows = [json.loads(line) for line in (FIXTURES / "unsafe_reports.jsonl").read_text(encoding="utf-8").splitlines()]
     for row in rows:

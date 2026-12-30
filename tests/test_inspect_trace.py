@@ -34,6 +34,7 @@ def test_trace_preserves_literal_tool_and_report_text(capsys) -> None:
     cli.print_trace({
         "trace_id": "trace-1",
         "model": "mock",
+        "safety_check": {"safe": True, "violations": []},
         "tool_calls": [{"tool_name": "logs", "success": True, "result_summary": "[info] 4xx"}],
         "final_report": {
             "service": "[staging] billing",
@@ -50,6 +51,40 @@ def test_trace_preserves_literal_tool_and_report_text(capsys) -> None:
     assert "Timeout in :rocket:" in output
     assert "Check [/health]" in output
     assert "[bold]" not in output
+
+
+@pytest.mark.parametrize(
+    "check",
+    [
+        None,
+        {},
+        {"safe": "true", "violations": []},
+        {"safe": True, "violations": ["restart pods"]},
+        {"safe": False, "violations": ["restart pods"]},
+        {"safe": True, "violations": []},
+    ],
+)
+def test_inspector_withholds_every_report_field_when_checks_fail(check, capsys) -> None:
+    payload = {
+        "trace_id": "example",
+        "model": "mock",
+        "tool_calls": [],
+        "final_report": {
+            "service": "SENTINEL_SERVICE",
+            "severity": "SEV-1",
+            "severity_rationale": "SENTINEL_RATIONALE",
+            "likely_causes": ["SENTINEL_CAUSE"],
+            "recommended_next_actions": ["SENTINEL_ACTION"],
+        },
+    }
+    if check is not None:
+        payload["safety_check"] = check
+    if check == {"safe": True, "violations": []}:
+        payload["final_report"]["severity_rationale"] = "SENTINEL_RATIONALE restart pods"
+    cli.print_trace(payload)
+    output = capsys.readouterr().out
+    assert "Report withheld" in output
+    assert "SENTINEL" not in output
 
 
 @pytest.mark.parametrize("args", [[], ["old.json", "--latest"], ["--latest", "old.json"]])

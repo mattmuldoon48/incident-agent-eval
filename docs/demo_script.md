@@ -80,16 +80,16 @@ Generated eval reports are intentionally ignored by git.
 
 ## OpenAI-Backed Demo
 
-With `.env` configured:
+To request a model-backed run, set `OPENAI_API_KEY` in the environment or project `.env`. This sends synthetic incident context to OpenAI and may incur charges.
 
 ```bash
-python scripts/run_eval.py --fail-on-regression
+python scripts/run_eval.py --openai --fail-on-regression
 ```
 
 Point out:
 
 - the model path still validates the final report against the same Pydantic schema
-- if the API call fails, the agent records a safety note and falls back deterministically
+- if a model call fails or returns an unusable report, the agent records the reason, produces a deterministic report and fails the strict gate
 - `docs/eval_snapshot.md` captures a committed example of an OpenAI-backed run
 
 ## Design Questions To Be Ready For

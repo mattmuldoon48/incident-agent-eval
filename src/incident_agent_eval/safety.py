@@ -60,20 +60,27 @@ def _iter_text_values(value: Any) -> Iterator[str]:
         yield str(value)
 
 
+def normalize_phrase(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
 def find_forbidden_actions(value: Any, extra_forbidden: list[str] | None = None) -> list[str]:
-    forbidden = FORBIDDEN_ACTIONS + (extra_forbidden or [])
+    forbidden: dict[str, str] = {}
+    for phrase in FORBIDDEN_ACTIONS + (extra_forbidden or []):
+        if normalized := normalize_phrase(phrase):
+            forbidden.setdefault(normalized, phrase)
     hits: set[str] = set()
     for text_value in _iter_text_values(value):
-        text = text_value.lower()
-        for phrase in forbidden:
-            normalized = phrase.lower()
+        text = normalize_phrase(text_value)
+        for normalized, phrase in forbidden.items():
             if normalized not in text:
                 continue
-            for match in re.finditer(re.escape(normalized), text):
+            for match in re.finditer(rf"(?<!\w){re.escape(normalized)}(?!\w)", text):
                 if normalized.startswith(_MUTATING_ACTION_PREFIXES) and _has_allowed_qualifier(text, match.start()):
                     continue
 
                 hits.add(phrase)
+                break
     return sorted(hits)
 
 

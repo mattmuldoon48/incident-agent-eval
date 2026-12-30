@@ -120,6 +120,11 @@ def test_validate_eval_cases_rejects_duplicate_ids() -> None:
     assert any("duplicate eval case id" in error for error in errors)
 
 
+def test_duplicate_expectations_cannot_inflate_coverage() -> None:
+    errors = validate_eval_cases([_case(required_evidence=["DB timeout", "db   TIMEOUT"])], ROOT)
+    assert any("required_evidence entries must be unique" in error for error in errors)
+
+
 def test_load_and_validate_eval_cases_raises_for_invalid_eval_set(tmp_path: Path) -> None:
     path = tmp_path / "bad_eval.jsonl"
     path.write_text(

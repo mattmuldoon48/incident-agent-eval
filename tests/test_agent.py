@@ -1,10 +1,21 @@
 import json
 from pathlib import Path
 
-from incident_agent_eval.agent import run_agent
+from incident_agent_eval.agent import _call_tool, run_agent
 from incident_agent_eval.schemas import TRACE_SCHEMA_VERSION, AgentTrace
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_failed_tool_records_the_error_class_without_exception_data() -> None:
+    def failing_tool():
+        raise RuntimeError("sensitive diagnostic detail")
+
+    result, call = _call_tool("search_logs", failing_tool)
+    assert result is None
+    assert not call.success
+    assert call.error == "RuntimeError"
+    assert "sensitive" not in call.model_dump_json()
 
 
 def test_run_agent_no_openai_saves_valid_trace() -> None:

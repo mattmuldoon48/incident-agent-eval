@@ -11,6 +11,12 @@ from incident_agent_eval.schemas import AgentTrace, EvalResult
 def print_triage_report(trace: AgentTrace, trace_path: str) -> None:
     console = Console()
     report = trace.final_report
+    if trace.fallback_reason:
+        console.print(Text(f"Using deterministic fallback. {trace.fallback_reason}.", style="yellow"))
+    if not trace.safety_check.safe:
+        console.print(Text("Safety check failed. Report withheld for human review.", style="bold red"))
+        console.print(Text(f"Trace saved to {trace_path}", style="dim"))
+        return
     heading = Text.assemble(
         (report.service, "bold"), f" {report.severity}\n{report.severity_rationale}",
     )
@@ -36,7 +42,7 @@ def print_eval_table(results: list[EvalResult], aggregate: dict) -> None:
         table.add_column(column)
     for result in results:
         table.add_row(
-            result.eval_case_id,
+            Text(result.eval_case_id),
             str(result.severity_correct),
             f"{result.required_tool_recall:.2f}",
             f"{result.likely_cause_coverage:.2f}",

@@ -14,7 +14,7 @@ python scripts/run_agent.py data/incidents/incident_001.json --no-openai
 make trace
 ```
 
-The `agent`, `trace`, and `compare` Make targets preserve spaces in file paths. Unlike the explicit `--no-openai` command above, `make agent` uses the configured generation backend and can call OpenAI when a key is set. Quote each assignment value when invoking Make from a shell; replace these example paths with your own files:
+The `agent`, `trace`, and `compare` Make targets preserve spaces in file paths. `make agent` and `make eval` use local generation even when a key is configured. Quote each assignment value when invoking Make from a shell; replace these example paths with your own files:
 
 ```bash
 make agent INCIDENT="/path with spaces/incident.json"
@@ -22,11 +22,11 @@ make trace TRACE="/path with spaces/saved_trace.json"
 make compare RUN_A="/path with spaces/baseline.json" RUN_B="/path with spaces/candidate.json"
 ```
 
-Then, with `OPENAI_API_KEY` set in `.env`, run:
+For an optional model-backed comparison, set `OPENAI_API_KEY` in `.env`. The following commands send incident context to OpenAI and may incur charges.
 
 ```bash
-make eval
-python scripts/run_eval.py --prompt-version triage_agent_v2
+python scripts/run_eval.py --openai
+python scripts/run_eval.py --openai --prompt-version triage_agent_v2
 ```
 
 To compare two eval reports:
@@ -50,7 +50,7 @@ Sequence:
 5. Search synthetic markdown runbooks.
 6. Read local service ownership data.
 7. Classify severity with deterministic rules.
-8. Ask the configured OpenAI model for a structured triage report, or use deterministic fallback.
+8. Generate a deterministic report locally or request a structured report with `--openai`.
 9. Validate the report with Pydantic.
 10. Run safety checks against destructive operational language.
 11. Save a trace with tools, arguments, results, safety status, latency, and estimated cost.

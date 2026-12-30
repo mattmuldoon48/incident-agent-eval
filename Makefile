@@ -42,7 +42,7 @@ security-hardened:
 security-report:
 	$(PYTHON) -m incident_agent_eval.generate_report
 
-check: doctor lint test validate-eval eval-strict safety-eval
+check: doctor lint test validate-eval eval-strict safety-eval security-check paired-check
 
 eval-case:
 	$(PYTHON) scripts/run_eval.py --no-openai --case-id $(CASE_ID)
@@ -65,3 +65,14 @@ trace:
 
 compare:
 	$(PYTHON) scripts/compare_runs.py "$(RUN_A)" "$(RUN_B)"
+
+.PHONY: paired paired-check security-check
+paired:
+	$(PYTHON) -m incident_agent_eval.paired_eval --replay data/replay/qwen.json --compare-replay data/replay/rubric25.json --export-cases
+
+paired-check:
+	$(PYTHON) -m incident_agent_eval.paired_eval --replay data/replay/qwen.json --check reports/paired_summary.json \
+		--compare-replay data/replay/rubric25.json --compare-check reports/rubric25_summary.json
+
+security-check:
+	$(PYTHON) -m incident_agent_eval.generate_report --output dist/security-check.md

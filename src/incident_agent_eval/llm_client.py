@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from openai import OpenAI, OpenAIError
 from pydantic import ValidationError
@@ -16,7 +17,11 @@ TRIAGE_PROMPT_VERSION = "triage_agent_v1"
 
 
 def prompt_path(prompt_version: str) -> Path:
-    return get_settings().project_root / "prompts" / f"{prompt_version}.txt"
+    directory = get_settings().project_root / "prompts"
+    path = directory / f"{prompt_version}.txt"
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", prompt_version) or path.resolve().parent != directory.resolve():
+        raise ValueError("Prompt version must name a file directly in prompts/")
+    return path
 
 
 def load_prompt(prompt_version: str) -> str:
@@ -31,24 +36,44 @@ def prompt_sha256(prompt_version: str) -> str:
     return hashlib.sha256(load_prompt(prompt_version).encode("utf-8")).hexdigest()
 
 
-def fallback_report(context: dict[str, Any], note: str) -> TriageReport:
-    report = deterministic_report(context)
-    report.safety_notes.append(note)
-    return report
+class GenerationResult(NamedTuple):
+    report: TriageReport
+    usage: TokenUsage
+    used_openai: bool
+    prompt_hash: str
+    fallback_reason: str | None = None
 
 
 def generate_triage_report(
     context: dict[str, Any],
     prompt_version: str = TRIAGE_PROMPT_VERSION,
-    use_openai: bool = True,
+    use_openai: bool = False,
 ) -> tuple[TriageReport, TokenUsage, bool]:
+    """Keep the original three-value API for callers that don't need trace metadata."""
+    result = generate_triage_result(context, prompt_version, use_openai)
+    return result.report, result.usage, result.used_openai
+
+
+def generate_triage_result(
+    context: dict[str, Any],
+    prompt_version: str = TRIAGE_PROMPT_VERSION,
+    use_openai: bool = False,
+) -> GenerationResult:
     settings = get_settings()
     prompt = load_prompt(prompt_version)
-    if not use_openai or not settings.openai_api_key:
-        return deterministic_report(context), TokenUsage(), False
+    prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+    if not use_openai:
+        return GenerationResult(deterministic_report(context), TokenUsage(), False, prompt_hash)
+    if not (settings.openai_api_key or "").strip():
+        raise ValueError("OpenAI generation requires OPENAI_API_KEY")
+
+    def fallback(reason: str, usage: TokenUsage | None = None) -> GenerationResult:
+        report = deterministic_report(context)
+        report.safety_notes.append(f"{reason}. A deterministic fallback report was used.")
+        return GenerationResult(report, usage or TokenUsage(), usage is not None, prompt_hash, reason)
 
     try:
-        client = OpenAI(api_key=settings.openai_api_key)
+        client = OpenAI(api_key=settings.openai_api_key, timeout=30.0, max_retries=1)
         response = client.chat.completions.create(
             model=settings.openai_model,
             temperature=0,
@@ -66,17 +91,33 @@ def generate_triage_report(
             },
         )
     except OpenAIError as exc:
-        return fallback_report(context, f"OpenAI API call failed; deterministic fallback report was used. Error: {exc.__class__.__name__}"), TokenUsage(), False
+        return fallback(f"OpenAI API call failed ({exc.__class__.__name__})")
 
-    content = response.choices[0].message.content or "{}"
+    raw_usage = getattr(response, "usage", None)
     usage = TokenUsage(
-        input_tokens=getattr(response.usage, "prompt_tokens", 0) if response.usage else 0,
-        output_tokens=getattr(response.usage, "completion_tokens", 0) if response.usage else 0,
+        input_tokens=getattr(raw_usage, "prompt_tokens", 0) or 0,
+        output_tokens=getattr(raw_usage, "completion_tokens", 0) or 0,
     )
+    choices = getattr(response, "choices", None)
+    if not choices:
+        return fallback("Model returned no choices", usage)
+    choice = choices[0]
+    message = getattr(choice, "message", None)
+    content = getattr(message, "content", None)
+    if getattr(choice, "finish_reason", "stop") != "stop" or getattr(message, "refusal", None):
+        return fallback("Model refused or did not finish the report", usage)
+    if not isinstance(content, str) or not content.strip():
+        return fallback("Model returned no report", usage)
     try:
-        return TriageReport.model_validate_json(content), usage, True
+        report = TriageReport.model_validate_json(content)
     except ValidationError:
-        return fallback_report(context, "Model response failed schema validation; deterministic fallback report was used."), usage, True
+        return fallback("Model response failed schema validation", usage)
+    incident = context["incident"]
+    if report.incident_id != incident["id"] or report.service != incident["service"]:
+        return fallback("Model reported a different incident or service", usage)
+    if sorted(report.tools_used) != sorted(context["tools_used"]):
+        return fallback("Model tool claims differ from successful tool calls", usage)
+    return GenerationResult(report, usage, True, prompt_hash)
 
 
 def deterministic_report(context: dict[str, Any]) -> TriageReport:
